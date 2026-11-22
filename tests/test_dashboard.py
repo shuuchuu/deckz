@@ -3,10 +3,10 @@ import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 from shutil import copytree
-from typing import Any
+from typing import Any, Self
 
 from pydantic import ValidationError
-from pytest import CaptureFixture, fixture, raises
+from pytest import CaptureFixture, MonkeyPatch, fixture, raises
 
 from deckz.analyzing.review import mark
 from deckz.cli import main
@@ -295,9 +295,17 @@ def test_critical_rubrics_must_be_rubrics() -> None:
         )
 
 
+class _Today(date):
+    @classmethod
+    def today(cls) -> Self:
+        return cls(TODAY.year, TODAY.month, TODAY.day)
+
+
 def test_cli_json_names_no_client(
-    repo: Path, tmp_path: Path, capsys: CaptureFixture[str]
+    repo: Path, tmp_path: Path, capsys: CaptureFixture[str], monkeypatch: MonkeyPatch
 ) -> None:
+    # The command judges the sessions on the day it runs: the events' own.
+    monkeypatch.setattr("deckz.dashboard.date", _Today)
     _review_sec(repo)
     main(("dashboard", "--json", "--events", str(_events(tmp_path))))
     found = json.loads(capsys.readouterr().out)

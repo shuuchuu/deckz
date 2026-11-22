@@ -30,6 +30,7 @@ from .exceptions import (
     BuildsFailedError,
     CompilationError,
     CourseNotesError,
+    DeckParsingError,
     DeckzError,
 )
 from .models import Deck, FlavorName, Lang, PartName, lang_dir
@@ -195,7 +196,8 @@ def failure_report(
         "",
         f"`deckz run decks` built {what}. Fix each build below so that its command"
         " succeeds, from the repository's root. Each error is the compiler's"
-        " (Typst) or a content file's render, naming the file and line.",
+        " (Typst) or a content file's render, naming the file and line, or the"
+        " deck's parsing, naming what its `deck.yml` or a section's doesn't find.",
     ]
     for failure in failures:
         lines += [
@@ -535,12 +537,27 @@ def section_targets(
     return targets
 
 
+def _parsed(settings: DeckSettings, lang: Lang) -> Deck:
+    parser = DeckSettingsFactory(settings, lang=lang).parser()
+    return parser.from_deck_definition(settings.paths.deck_definition)
+
+
+def _parses(settings: DeckSettings, lang: Lang) -> bool:
+    try:
+        _parsed(settings, lang)
+    except DeckParsingError:
+        return False
+    return True
+
+
 def decks_targets(
     directory: Path,
     langs: Iterable[Lang],
     *,
     course_notes: bool = False,
     since: str | None = None,
+    skip_untranslated: bool = False,
+    failures: list[BuildFailure] | None = None,
 ) -> list[BuildTarget]:
     """Every deck of the repository containing `directory`.
 
@@ -554,9 +571,18 @@ def decks_targets(
             chapters in (`course_notes_targets`).
         since: Only the decks the changes since this revision (and the \
             working tree's) reach (`affected_since`).
+        skip_untranslated: Leave out, with a warning, a deck in a language \
+            it parses in French but not in: its translation is incomplete, \
+            which `deckz i18n missing-en` details.
+        failures: Where to add the decks that don't parse, instead of \
+            raising on the first: the others are still returned (for \
+            `build`'s `keep_going`).
 
     Returns:
         One target per deck and language, then the course notes' if asked.
+
+    Raises:
+        DeckParsingError: When a deck doesn't parse, without `failures`.
     """
     from .analyzing.affected import affected_since
 
@@ -570,9 +596,25 @@ def decks_targets(
     targets = []
     for lang in langs:
         for settings in all_settings:
-            parser = DeckSettingsFactory(settings, lang=lang).parser()
-            deck = parser.from_deck_definition(settings.paths.deck_definition)
             label = str(settings.paths.current_dir.relative_to(git_dir))
+            try:
+                deck = _parsed(settings, lang)
+            except DeckParsingError as error:
+                if skip_untranslated and lang != "fr" and _parses(settings, "fr"):
+                    _logger.warning(
+                        "%s isn't built in %s, its translation is incomplete: "
+                        "`deckz i18n missing-en --workdir %s` lists what's left",
+                        label,
+                        lang,
+                        label,
+                    )
+                    continue
+                if failures is None:
+                    raise
+                _logger.error("%s doesn't parse in %s: %s", label, lang, error)
+                errors = (("parsing", "\n".join(error.errors)),)
+                failures.append(BuildFailure(label, lang, errors))
+                continue
             targets.append(BuildTarget(deck, settings, lang, label))
     if course_notes:
         notes = [

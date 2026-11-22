@@ -81,7 +81,10 @@ sequenceDiagram
    never removes what it skipped.
 
 A failure in a target raises at once. With `keep_going` (`deckz run decks --report`),
-every target is built and the failures are raised together. A Jinja error in a content
+every target is built and the failures are raised together; `decks_targets` then adds
+the decks that don't parse to those failures instead of raising on the first, and
+with `skip_untranslated` leaves out, with a warning, a deck that parses in French but
+not in the language asked for. A Jinja error in a content
 file is a `RenderError` naming the file and line (`render_dependencies`). Any failure
 while rendering (Jinja, pandoc, Ctrl-C) removes the build copies of the failing fragment
 and of those not rendered yet.

@@ -1338,11 +1338,14 @@ The main commands:
   fast enough to run while editing shared content. `run all` does the same
   plus one extra copy of a section for every deck that locally overrides one
   of its files. English is strict: the first gap in translation coverage
-  aborts the run, before anything is compiled. `run shared`/`run all` write their throwaway output
+  aborts the run, before anything is compiled (`run decks --skip-untranslated`
+  leaves the decks with a gap out of that language's build instead, with a
+  warning naming each). `run shared`/`run all` write their throwaway output
   under `<git_dir>/.run/`. `run decks --since REV` compiles only the decks
   the changes since REV (the working tree's included) reach, as `deckz
   show affected --since REV` lists them: before pushing, or nightly in CI.
-  `run decks --report FILE` builds every deck whatever fails, then writes
+  `run decks --report FILE` builds every deck whatever fails (a deck that
+  doesn't parse is one of the failures), then writes
   the failures to FILE in Markdown, each with the `deckz run` command
   reproducing it and its errors, for a person or an agent to fix.
 - `deckz check variables`: statically survey every shared section's every
@@ -1440,7 +1443,8 @@ The main commands:
   `deckz.yml`'s `ci.nightly_checks` every night, its `ci.weekly_checks`
   on Sundays, and, on Sundays (or every night), the handouts of the decks the period's commits reach, in the
   `ci.builds` languages (`deckz run decks --since`, every deck when no
-  commit is older than that), and, on Sundays, `deckz labs check` on the
+  commit is older than that, less in a translation the decks it is
+  incomplete for: `--skip-untranslated`), and, on Sundays, `deckz labs check` on the
   `ci.labs` notebooks, in an environment made anew with their libraries.
   When those fail and `ci.report_to` names
   someone, `deckz hooks ci-report` opens an issue labeled `deckz-ci` (or

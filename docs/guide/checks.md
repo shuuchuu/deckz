@@ -22,6 +22,8 @@ it all. A problem fixed and then back counts as new.
 No check compiles a deck: when `ci.builds` is set, CI builds every Sunday (or every
 night) the handouts of the decks the period's commits reach, and fails naming the deck
 that doesn't build (`deckz run decks --since <rev>` does the same before you push).
+It leaves a deck whose translation is incomplete out of that language's builds
+(`--skip-untranslated`): what the deck lacks is `missing-en`'s to report, once.
 With `ci.labs` set, CI runs those labs every Sunday too, with their libraries
 installed anew (see [Labs in CI](labs-and-videos.md#labs-in-ci)).
 With `ci.report_to`, the failures land in a `deckz-ci` GitHub issue, which GitHub

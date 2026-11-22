@@ -1098,3 +1098,64 @@ def test_run_decks_report_builds_every_deck_and_reports_the_failures(
     assert f"{hello}:3: " in text
     # The other deck built all the same.
     assert (working_dir / "pdf" / "abc-handout.pdf").is_file()
+
+
+_DECKS_HANDOUTS = (
+    "run",
+    "decks",
+    "--handout",
+    "--no-presentation",
+    "--no-part-handouts",
+)
+
+
+def test_run_decks_skips_an_untranslated_deck_when_asked(
+    working_dir: Path, caplog: Any
+) -> None:
+    # company/abc has no English content, company/bilingual has all of it.
+    with raises(SystemExit):
+        main((*_DECKS_HANDOUTS, "--lang", "fr", "en"))
+    assert not (working_dir / "pdf" / "abc-handout.pdf").exists()
+
+    main((*_DECKS_HANDOUTS, "--lang", "fr", "en", "--skip-untranslated"))
+
+    assert "company/abc isn't built in en" in caplog.text
+    assert "deckz i18n missing-en --workdir company/abc" in caplog.text
+    assert (working_dir / "pdf" / "abc-handout.pdf").is_file()
+    assert not (working_dir / "pdf" / "en").exists()
+    bilingual = working_dir.parent / "bilingual" / "pdf"
+    assert (bilingual / "bilingual-handout.pdf").is_file()
+    assert (bilingual / "en" / "bilingual-handout.pdf").is_file()
+
+
+def test_run_decks_report_names_a_deck_that_does_not_parse(
+    working_dir: Path, tmp_path: Path
+) -> None:
+    deck_yml = working_dir / "deck.yml"
+    deck_yml.write_text(deck_yml.read_text().replace("- about\n", "- nowhere\n"))
+    report = tmp_path / "reports" / "builds.md"
+
+    # It doesn't parse in French either: not a deck waiting for its translation.
+    with raises(SystemExit) as exc_info:
+        main(
+            (
+                *_DECKS_HANDOUTS,
+                "--lang",
+                "fr",
+                "en",
+                "--skip-untranslated",
+                "--report",
+                str(report),
+            )
+        )
+
+    assert exc_info.value.code == 1
+    text = report.read_text()
+    assert text.startswith("# 2 deck build(s) failed\n")
+    assert "## company/abc, in fr\n" in text
+    assert "## company/abc, in en\n" in text
+    assert "nowhere (unresolvable file path" in text
+    # The other deck built all the same, in both languages.
+    bilingual = working_dir.parent / "bilingual" / "pdf"
+    assert (bilingual / "bilingual-handout.pdf").is_file()
+    assert (bilingual / "en" / "bilingual-handout.pdf").is_file()

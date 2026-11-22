@@ -331,6 +331,9 @@ NIGHTLY_BASELINE = "deckz-baseline/checks.txt"
 """The problems the last nightly checks found, relative to the workspace \
 (`actions/cache`'s paths are), which the next night doesn't report again \
 (`deckz check --baseline`)."""
+_UV_CACHE = ".uv-cache"
+"""uv's cache, relative to the workspace (`setup-uv` resolves it there): next \
+to the checkout, as the labs' environment and the reports are."""
 LABS_VENV = "../labs-venv"
 """The labs' own environment, next to the checkout as the reports are."""
 
@@ -404,6 +407,8 @@ def _labs_step(ci: "CiSettings", dispatched: str) -> str:
     check = f"uv run {labs_check_command(labs)}"
     if ci.report_to:
         run = f"""|
+          # The room the libraries have: a full disk fails their install.
+          df -h .
           # A failed install is the report, its log's end; else the labs'
           # output, when one fails.
           if ! {{ {venv} && {install}; }} > labs-install.txt 2>&1; then
@@ -417,6 +422,8 @@ def _labs_step(ci: "CiSettings", dispatched: str) -> str:
           }}"""
     else:
         run = f"""|
+          # The room the libraries have: a full disk fails their install.
+          df -h .
           {venv}
           {install}
           {check}"""
@@ -557,13 +564,16 @@ def ci_workflow(ci: "CiSettings") -> str:
         f"""{videos}{variables}{cache}
       # The decks the last {period}'s commits reach (the previous build built
       # the others), every deck when no commit is older than that. Built even
-      # when a check failed: they say different things.
+      # when a check failed: they say different things. A deck whose
+      # translation is incomplete is left out in that language: what it lacks
+      # is the `missing-en` check's to say.
       - name: Build the decks changed in the last {period}
         if: ({build_event}) && !cancelled()
         run: |
           BASE=$(git rev-list -1 --before="{before}" HEAD)
           uv run deckz run decks ${{BASE:+--since "$BASE"}} --handout \\
-            --no-presentation --no-part-handouts --lang {" ".join(ci.builds)}{report}
+            --no-presentation --no-part-handouts --lang {" ".join(ci.builds)} \\
+            --skip-untranslated{report}
 """
         if ci.builds
         else ""
@@ -624,8 +634,14 @@ jobs:
       - name: Trust the checkouts
         run: git config --global --add safe.directory "*"
 
+      # uv's cache in the workspace, where the environments are: setup-uv's
+      # default, the runner's temporary directory, is another mount in a
+      # container, which uv can't hardlink from: every package then takes
+      # its size twice, and a job installing many fills the disk.
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.0
+        with:
+          cache-local-path: {_UV_CACHE}
 
       - name: Install the dependencies
         run: uv sync

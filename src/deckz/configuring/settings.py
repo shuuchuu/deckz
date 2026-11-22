@@ -959,6 +959,8 @@ class CiSettings(BaseModel):
     """Languages a scheduled job builds the handouts of the decks the \
     period's commits reach in (`deckz run decks --since`), so a deck broken \
     by a change to shared content shows before it's taught; none, no build. \
+    A deck whose translation is incomplete isn't built in that language \
+    (`--skip-untranslated`): the `missing-en` check reports what it lacks. \
     The image has the toolchain deckz needs (pandoc, poppler); \
     `apt_packages` adds the repository's assets builders'."""
     builds_schedule: Literal["weekly", "nightly"] = "weekly"

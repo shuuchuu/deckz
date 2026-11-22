@@ -520,6 +520,10 @@ def test_ci_workflow_reports_problems_in_an_issue_only_when_asked() -> None:
     assert "mv checks.txt ../deckz-reports/" in steps["Nightly checks"]["run"]
     build = steps["Build the decks changed in the last week"]["run"]
     assert "--report ../deckz-reports/builds.md" in build
+    # An untranslated deck is the `missing-en` check's to report, not a failure.
+    assert "--skip-untranslated" in build
+    # uv's cache on the environments' mount: it hardlinks, a package is there once.
+    assert steps["Install uv"]["with"] == {"cache-local-path": ".uv-cache"}
 
 
 def test_ci_workflow_runs_the_weekly_checks_on_sundays_only_when_asked() -> None:
@@ -607,6 +611,8 @@ def test_ci_workflow_runs_the_labs_on_sundays_only_when_asked() -> None:
     assert step["if"].startswith("(github.event.schedule == '0 4 * * 0' || ")
     assert step["if"].endswith(") && !cancelled()")
     assert step["run"].splitlines() == [
+        "# The room the libraries have: a full disk fails their install.",
+        "df -h .",
         "uv venv ../labs-venv --python 3.12",
         "uv pip install --python ../labs-venv/bin/python --index-strategy "
         "unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu "
