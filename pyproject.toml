@@ -24,7 +24,6 @@ dependencies = [
   "watchfiles >= 1, < 2",
 ]
 description = "Tool to handle multiple slide decks (Markdown to Typst)."
-homepage = "https://github.com/shuuchuu/deckz"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 name = "deckz"
@@ -57,6 +56,9 @@ parity = [
 videos = [
   "manim >= 0.18, < 1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/shuuchuu/deckz"
 
 [dependency-groups]
 dev = [
@@ -199,9 +201,6 @@ members = ["studioz"]
 [tool.uv.sources]
 studioz = { workspace = true }
 
-[tool.ruff]
-target-version = "py313"
-
 [tool.ruff.lint]
 ignore = [
   "D1",
@@ -226,7 +225,7 @@ convention = "google"
 # studioz/tests too, for the helpers its tests import as top-level modules.
 search-path = [".", "studioz/tests"]
 
-[bumpver]
+[tool.bumpver]
 commit = true
 tag = true
 push = true
@@ -236,7 +235,7 @@ pre_commit_hook = "scripts/bumpver_pre_commit.sh"
 tag_message = "{new_version}"
 version_pattern = "MAJOR.MINOR.PATCH"
 
-[bumpver.file_patterns]
+[tool.bumpver.file_patterns]
 "pyproject.toml" = [
   '^version = "{version}"$',
   '^current_version = "{version}"$',
