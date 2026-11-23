@@ -18,12 +18,14 @@ dependencies = [
   "uvicorn >= 0.34, < 1",
 ]
 description = "A local web UI to work on a deckz repository, agents included."
-homepage = "https://github.com/shuuchuu/deckz"
 license = "Apache-2.0"
 name = "studioz"
 readme = "README.md"
 requires-python = ">= 3.12"
 version = "31.3.4"
+
+[project.urls]
+Homepage = "https://github.com/shuuchuu/deckz"
 
 [project.scripts]
 studioz = "studioz.cli:main"
