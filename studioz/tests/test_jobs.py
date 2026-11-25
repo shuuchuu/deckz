@@ -5,6 +5,7 @@ from time import monotonic, sleep
 
 from fastapi.testclient import TestClient
 from pytest import fixture
+from studioz.actions import UploadPlan
 from studioz.jobs import Job, Jobs, JobState
 from studioz.memory import GIB, Memory, read
 
@@ -12,10 +13,12 @@ ORIGIN = {"Origin": "http://localhost:8421"}
 DECK = "/espaces/demo/formations/client/abc"
 
 # Stands for the workspace's own deckz: prints its arguments, and for
-# `upload --dry-run --json` the deck's PDFs, `old.pdf` being outdated.
+# `upload --dry-run --json` the deck's PDFs, `old.pdf` being outdated, and what
+# `links.json` adds (without it, as a deckz older than the Drive links).
 _FAKE_DECKZ = """#!/bin/sh
 if [ "$1 $2" = "upload --dry-run" ]; then
     echo '{"pdfs": ["client/abc/pdf/abc-handout.pdf", "client/abc/pdf/old.pdf"],'
+    if [ -f links.json ]; then cat links.json; fi
     if [ -f old.flag ]; then echo '"outdated": ["client/abc/pdf/old.pdf"]}'
     else echo '"outdated": []}'; fi
     exit 0
@@ -159,11 +162,11 @@ def test_build_a_deck_every_option_spelled_out(
     assert job.title == "Construire client/abc (fr, en : support, version à imprimer)"
     assert job.log[0] == (
         "$ .venv/bin/deckz run --handout --no-presentation --print "
-        "--no-part-handouts --no-html --sync --lang fr en"
+        "--no-part-handouts --no-html --no-course-notes --sync --lang fr en"
     )
     assert (
         "deckz run --handout --no-presentation --print --no-part-handouts "
-        "--no-html --sync --lang fr en in abc"
+        "--no-html --no-course-notes --sync --lang fr en in abc"
     ) in job.log
     badge = client.get("/espaces/demo/taches/resume").text
     assert "Dernière tâche terminée" in badge
@@ -207,6 +210,68 @@ def test_upload_shows_the_pdfs_and_refuses_outdated_ones(
         f"{DECK}/envoyer", data={"skip_checks": "true"}, headers=ORIGIN
     ).text
     assert "deckz upload --skip-checks in abc" in _job(client, page).log
+
+
+def test_upload_refuses_what_lacks_its_drive_link_or_its_pdf(
+    fake_deckz: Path, workspace: Path, client: TestClient
+) -> None:
+    links = workspace / "client" / "abc" / "links.json"
+    links.write_text(
+        '"unlinked": ["client/abc/pdf/en/old.pdf"],'
+        ' "unbuilt": ["client/abc/pdf/course-notes/abc-support.pdf"],'
+    )
+    form = client.post(f"{DECK}/envoyer/formulaire", headers=ORIGIN).text
+    assert "disabled>Envoyer 2 PDF" in form
+    assert "deckz upload --reserve --lang en --workdir client/abc<" in form
+    assert (
+        "<code>client/abc/pdf/course-notes/abc-support.pdf</code> "
+        '<span class="outdated">pas construit</span>'
+    ) in form
+    assert "Reconstruisez-les" not in form
+
+    links.write_text('"unlinked": ["client/abc/pdf/old.pdf"], "unbuilt": [],')
+    form = client.post(f"{DECK}/envoyer/formulaire", headers=ORIGIN).text
+    assert "sans lien Drive" in form
+    assert "--reserve --lang fr --workdir" in form
+    assert "pas construit" not in form
+
+    links.write_text('"unlinked": [], "unbuilt": ["client/abc/pdf/x.pdf"],')
+    form = client.post(f"{DECK}/envoyer/formulaire", headers=ORIGIN).text
+    assert "disabled>Envoyer 2 PDF" in form
+    assert "--reserve" not in form
+
+    links.write_text('"unlinked": [], "unbuilt": [],')
+    form = client.post(f"{DECK}/envoyer/formulaire", headers=ORIGIN).text
+    assert "Envoyer 2 PDF</button>" in form
+
+
+def test_the_languages_to_reserve_links_in() -> None:
+    def langs(*pdfs: str) -> tuple[str, ...]:
+        return UploadPlan(pdfs, (), unlinked=pdfs).unlinked_langs
+
+    assert langs("d/pdf/a.pdf") == ("fr",)
+    assert langs("d/pdf/course-notes/en/a.pdf") == ("en",)
+    assert langs("d/pdf/en/a.pdf", "d/pdf/course-notes/a.pdf") == ("fr", "en")
+    assert langs() == ()
+
+
+def test_the_course_notes_may_be_built_alone(
+    fake_deckz: Path, client: TestClient
+) -> None:
+    form = client.post(f"{DECK}/construire/formulaire", headers=ORIGIN).text
+    assert 'value="course-notes">' in form
+
+    page = client.post(
+        f"{DECK}/construire",
+        data={"kind": ["course-notes"], "lang": "fr"},
+        headers=ORIGIN,
+    ).text
+    job = _job(client, page)
+    assert job.title == "Construire client/abc (fr : support de cours)"
+    assert job.log[0] == (
+        "$ .venv/bin/deckz run --no-handout --no-presentation --no-print "
+        "--no-part-handouts --no-html --course-notes --sync --lang fr"
+    )
 
 
 def test_publish(fake_deckz: Path, client: TestClient) -> None:
@@ -357,7 +422,7 @@ def test_build_every_deck(fake_deckz: Path, client: TestClient) -> None:
     assert job.rerun
     assert (
         "deckz run decks --handout --no-presentation --no-print "
-        "--no-part-handouts --no-html --sync --lang fr in repo--demo"
+        "--no-part-handouts --no-html --no-course-notes --sync --lang fr in repo--demo"
     ) in job.log
     listed = client.get("/espaces/demo/taches").text
     assert f"/taches/{job.id}/relancer" in listed

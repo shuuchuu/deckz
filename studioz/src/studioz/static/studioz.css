@@ -345,6 +345,7 @@ dialog a.change { font-family: var(--mono); font-size: 0.9em; overflow-wrap: any
 .pdfs { margin: 0; padding-left: 1.2rem; font-size: 0.9em; }
 .pdfs code { overflow-wrap: anywhere; }
 .outdated { color: var(--danger); font-size: 0.85em; }
+.refusals > p, .refusals > ul { margin: 0.2rem 0; }
 .publishable { border-top: 1px solid var(--line); padding-top: 0.4rem; }
 .publishable h3 { margin: 0; font-size: 0.95em; }
 .publishable ul { margin: 0.2rem 0 0.4rem; padding-left: 1.2rem; font-size: 0.9em; }

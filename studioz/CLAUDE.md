@@ -78,8 +78,9 @@ person's from the Sync dialog) followed by the workspace's `deckz setup`, and th
 top bar's banner (`_currency.html`) saying what it brought and what the setup
 reported, or offering the update; the build and upload dialogs warn when behind.
 `studioz.jobs` runs the long commands a person starts (`studioz.actions`: a
-deck's or every deck's full build, `deckz upload` after showing `deckz upload
---dry-run`, `deckz labs|videos publish`), each workspace's one after the other,
+deck's or every deck's full build, course notes included if asked, `deckz upload` after
+showing `deckz upload --dry-run` and what deckz would refuse, each with its fix, `deckz
+labs|videos publish`), each workspace's one after the other,
 their logs in the panel's Tâches tab; deckz's own refusals still decide. Jobs are
 kept in the workspace's `.run/studioz/jobs/`, so they outlive studioz (those it
 stopped or a crash left running are "interrompues"); a build runs again as is, an

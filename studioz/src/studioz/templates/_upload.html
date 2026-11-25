@@ -13,11 +13,37 @@
   <p>Ces PDF remplacent ceux du dossier en ligne de la formation ; un fichier en ligne sans PDF du même nom ici est supprimé.</p>
   <ul class="pdfs">
     {% for pdf in plan.pdfs %}
-    <li><code>{{ pdf }}</code>{% if pdf in plan.outdated %} <span class="outdated">ne correspond plus au contenu</span>{% endif %}</li>
+    <li><code>{{ pdf }}</code>{% if pdf in plan.outdated %} <span class="outdated">ne correspond plus au contenu</span>{% endif %}{% if pdf in plan.unlinked %} <span class="outdated">sans lien Drive</span>{% endif %}</li>
     {% endfor %}
   </ul>
-  {% if plan.outdated %}
-  <p class="error">deckz refusera l'envoi : reconstruisez d'abord ces PDF (« Construire… », avec les mêmes documents et langues).</p>
+  {% if plan.unbuilt %}
+  <p>Ces PDF ont un lien Drive, que les autres peuvent montrer, mais ils ne sont pas construits :</p>
+  <ul class="pdfs">
+    {% for pdf in plan.unbuilt %}
+    <li><code>{{ pdf }}</code> <span class="outdated">pas construit</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if plan.refused %}
+  <div class="error refusals">
+    <p>deckz refusera l'envoi :</p>
+    <ul>
+      {% if plan.unlinked %}
+      <li>Des PDF n'ont pas de lien Drive, alors que la formation en a. Réservez les leurs dans un
+        terminal, à la racine de l'espace (<code>deckz upload --reserve --lang {{ plan.unlinked_langs | join(" ") }} --workdir {{ deck }}</code>),
+        puis reconstruisez ces PDF pour qu'ils les montrent.</li>
+      {% endif %}
+      {% if plan.outdated %}
+      <li>Des PDF ne correspondent plus au contenu. Reconstruisez-les (« Construire… », avec les mêmes documents et langues).</li>
+      {% endif %}
+      {% if plan.unbuilt %}
+      <li>Des PDF qui ont un lien Drive ne sont pas construits. Construisez-les (« Construire… », en cochant leurs
+        documents, support de cours et supports par partie compris, et leurs langues). Si la formation n'en produit
+        plus un, envoyez les autres depuis un terminal (<code>deckz upload --include-stale --workdir {{ deck }}</code>).</li>
+      {% endif %}
+    </ul>
+    <p>Rouvrez ensuite cette fenêtre.</p>
+  </div>
   {% endif %}
   <p>deckz vérifie aussi les fichiers de la formation au moment de l'envoi, et le refuse
     tant qu'une vérification y signale un problème (même un qui n'a pas bloqué le commit) :
@@ -25,7 +51,7 @@
   <label><input type="checkbox" name="skip_checks" value="true">
     Envoyer malgré les problèmes signalés (<code>--skip-checks</code>)</label>
   <footer>
-    <button type="submit"{% if plan.outdated %} disabled{% endif %}>Envoyer {{ plan.pdfs | length }} PDF</button>
+    <button type="submit"{% if plan.refused %} disabled{% endif %}>Envoyer {{ plan.pdfs | length }} PDF</button>
     <span class="hint">La première fois, Google demande l'autorisation dans le navigateur.</span>
   </footer>
   {% endif %}

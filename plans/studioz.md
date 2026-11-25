@@ -147,14 +147,8 @@ Found along the way, not done (each increment's "Left" has the rest):
   passed alone and on the next run.
 - A limit pause doesn't survive a studioz restart (a pending question now
   does); no warning before a long task when a usage window is nearly full.
-- deckz's Drive links (`a9e824c`, `8254236`, from a slides session, 2026-10-23):
-  `deckz upload --dry-run --json` adds `unlinked` (a PDF with no link in the deck's
-  registry, `paths.drive_links`: `<user config dir>/drive-links/<deck path>.yml`, the
-  person's own, not committed) and `unbuilt` (a reserved PDF not built), both refused
-  like `outdated`. studioz's upload dialog (`actions.upload_plan`) reads `pdfs` and
-  `outdated` only: for a deck with a registry (`deckz upload --reserve`), the job
-  fails on deckz's refusal instead of the dialog saying so first. Show them as
-  `outdated` is.
+- ~~The upload dialog says nothing of the PDFs `deckz upload` refuses for their Drive
+  link (`unlinked`, `unbuilt`).~~ Done 2026-11-25 (`finir-studioz.md`, K4).
 - ~~The sandbox fails on the colleague's machine~~ Done 2026-10-23: phase 6,
   increment 7. The colleague fixed AppArmor on their machine the same day, with
   Claude's help: the README's profile, the same to the line, installed by hand in a

@@ -3,7 +3,7 @@
 Each runs as a job (`studioz.jobs`), by the workspace's own deckz with every
 option spelled out (never a default from the person's `.env`), once the
 person has seen what it does: what a build produces, the PDFs an upload
-sends (and those deckz would refuse, `deckz upload --dry-run`), what a
+sends (and those deckz would refuse it for, `deckz upload --dry-run`), what a
 publication replaces. deckz's own refusals still apply (outdated PDFs, a
 published lab or video link that would disappear, uncommitted notebooks).
 """
@@ -11,9 +11,9 @@ published lab or video link that would disappear, uncommitted notebooks).
 import json
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from deckz.models import Lang
+from deckz.models import LANGS, Lang
 
 from .watches import workspace_environment
 
@@ -23,10 +23,14 @@ KINDS = {
     "print": "Version à imprimer",
     "part-handouts": "Un support par partie, en plus",
     "html": "Page HTML (reveal.js)",
+    "course-notes": "Support de cours (chapitres rédigés), en plus",
 }
 """`deckz run`'s outputs, in French."""
 
 DEFAULT_KINDS = frozenset({"handout", "presentation", "print"})
+
+DOCUMENTS = frozenset(KINDS) - {"part-handouts"}
+"""Those a build may produce alone (part handouts come with the handout)."""
 
 PUBLISHABLE = {
     "labs": (
@@ -85,7 +89,27 @@ class UploadPlan:
     """The deck's PDFs, relative to the workspace."""
     outdated: tuple[str, ...]
     """Those that don't match the deck's content anymore: deckz refuses them."""
+    unlinked: tuple[str, ...] = ()
+    """Those with no Drive link, in a deck that has some (`deckz upload
+    --reserve`): deckz refuses them, they'd go out without theirs."""
+    unbuilt: tuple[str, ...] = ()
+    """The PDFs with a Drive link that aren't built, in the languages the others
+    are in: deckz refuses the upload, the others link to them."""
     error: str | None = None
+
+    @property
+    def refused(self) -> bool:
+        """Whether deckz would refuse the upload, its content checks aside."""
+        return bool(self.outdated or self.unlinked or self.unbuilt)
+
+    @property
+    def unlinked_langs(self) -> tuple[Lang, ...]:
+        """The languages to reserve links in for `unlinked`."""
+        # Where `deckz.models.lang_dir` puts a language's PDFs: French ones in
+        # the output directory itself, the others' in one named after it.
+        found = {PurePosixPath(pdf).parent.name for pdf in self.unlinked}
+        others = tuple(lang for lang in LANGS if lang in found)
+        return ("fr", *others) if found - set(others) else others
 
 
 def upload_plan(workspace: Path, deck: Path) -> UploadPlan:
@@ -95,7 +119,8 @@ def upload_plan(workspace: Path, deck: Path) -> UploadPlan:
     several seconds (every check, then those about the deck's files).
 
     Returns:
-        Its PDFs and the outdated ones, or why deckz couldn't tell.
+        Its PDFs and those deckz would refuse it for, or why deckz couldn't \
+        tell.
     """
     try:
         result = subprocess.run(
@@ -108,18 +133,24 @@ def upload_plan(workspace: Path, deck: Path) -> UploadPlan:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        return UploadPlan((), (), str(error))
+        return UploadPlan((), (), error=str(error))
     try:
         found = json.loads(result.stdout)
-        return UploadPlan(tuple(found["pdfs"]), tuple(found["outdated"]))
+        # A workspace's deckz older than the Drive links doesn't list the last two.
+        return UploadPlan(
+            tuple(found["pdfs"]),
+            tuple(found["outdated"]),
+            tuple(found.get("unlinked", ())),
+            tuple(found.get("unbuilt", ())),
+        )
     except (ValueError, KeyError, TypeError):
         lines = (result.stderr or result.stdout).strip().splitlines()
         error = lines[-1] if lines else f"code {result.returncode}"
-        return UploadPlan((), (), error.replace(f"{workspace}/", ""))
+        return UploadPlan((), (), error=error.replace(f"{workspace}/", ""))
 
 
 def upload_steps(workspace: Path, *, skip_checks: bool = False) -> list[list[str]]:
-    """`deckz upload`, which refuses outdated PDFs and the deck's problems itself.
+    """`deckz upload`, which refuses what the dialog showed and the deck's problems.
 
     Args:
         workspace: The workspace.

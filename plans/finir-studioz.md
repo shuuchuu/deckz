@@ -63,8 +63,10 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3.
-- **Next:** K4. No answer from the user is needed for it.
+- **Done:** K1, K2, K3, K4.
+- **Next:** K5. No answer from the user is needed for it: a pause whose reset passed
+  while studioz was closed offers a button rather than resume by itself, since it spends
+  the person's quota. Nor for K6.
 - **Questions:** none.
 - **Answers:** none.
 
@@ -141,3 +143,29 @@ whole; in studioz, a message then "Arrêter" at once, no turn run and nothing sp
 
 **Left:** the figures (`typst_figures_builder`) and manim renders still wait for what
 runs before a Ctrl-C ends them, as before.
+
+### K4, the upload dialog (2026-11-25)
+
+`actions.UploadPlan` reads `unlinked` and `unbuilt` too (empty with a deckz older than
+the Drive links), and the dialog marks the first ones "sans lien Drive", lists the others
+("pas construit"), disables its button as for `outdated`, and names each fix: `deckz
+upload --reserve --lang … --workdir …` in a terminal (the languages of those PDFs) then a
+rebuild, "Construire…", or, for a PDF the deck no longer produces, `deckz upload
+--include-stale`. No button reserves links: that creates files on Drive.
+
+Found on the way: "Construire…" couldn't build the course notes, which `deckz upload
+--reserve` reserves links for, so a deck with a registry could not be made ready from
+studioz. They're now one more box of both build dialogs, unticked, and may be built
+alone; the command spells `--no-course-notes` otherwise, as it does for every output (a
+`DECKZ_RUN_COURSE_NOTES` in a `.env` no longer adds them to studioz's builds: none is
+set here).
+
+Tests (`studioz/tests/test_jobs.py`): each of the two refusals, both and neither, the
+languages to reserve, the course notes built alone.
+
+Tried on a slides workspace with a scratch `XDG_CONFIG_HOME` holding a registry of
+made-up IDs, `decks/orsys/ipy` in French, in headless Chromium: its handout built, outdated
+and with no link, two reserved PDFs not built, all named, button disabled; the course
+notes built alone from the dialog; a third made-up link, then the three documents built
+from the dialog: nothing left, "Envoyer 3 PDF" enabled (not clicked). The dry run takes
+1.3 s there. Not tried: a real `--reserve` (it reaches Google Drive).

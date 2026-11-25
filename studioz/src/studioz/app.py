@@ -1402,7 +1402,7 @@ def build_all(
     found = studio.workspace(name)
     kinds = frozenset(k for k in kind or () if k in actions.KINDS)
     langs = [code for code in LANGS if code in (lang or ())]
-    if not langs or not kinds & {"handout", "presentation", "print", "html"}:
+    if not langs or not kinds & actions.DOCUMENTS:
         return _render(
             request,
             "_build.html",
@@ -1442,7 +1442,7 @@ def build_deck(
     found, directory = studio.deck(name, deck)
     kinds = frozenset(k for k in kind or () if k in actions.KINDS)
     langs = [code for code in LANGS if code in (lang or ())]
-    if not langs or not kinds & {"handout", "presentation", "print", "html"}:
+    if not langs or not kinds & actions.DOCUMENTS:
         return _render(
             request,
             "_build.html",
@@ -1469,7 +1469,7 @@ def build_deck(
     response_class=HTMLResponse,
 )
 def upload_form(request: Request, studio: StudioDep, name: str, deck: str) -> Response:
-    """The deck's PDFs an upload would send, the outdated ones marked.
+    """The deck's PDFs an upload would send, and what deckz would refuse it for.
 
     Returns:
         The upload dialog's content.
@@ -1489,7 +1489,7 @@ def upload_deck(
     deck: str,
     skip_checks: Annotated[bool, Form()] = False,
 ) -> Response:
-    """Start a job uploading the deck's PDFs (deckz refuses outdated ones).
+    """Start a job uploading the deck's PDFs (deckz's refusals still apply).
 
     Returns:
         The job.
