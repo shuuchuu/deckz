@@ -1,9 +1,11 @@
 import json
+import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from google.auth.exceptions import RefreshError
 from pydantic import ValidationError
 from pygit2 import init_repository
 from pytest import CaptureFixture, fixture, raises
@@ -432,6 +434,153 @@ def test_without_a_login_reading_fails_with_the_fix(repo: Path, tmp_path: Path) 
     # The tests' XDG_CONFIG_HOME holds no schedz token.
     with raises(CalendarUnavailableError, match="deckz sessions --login"):
         read_calendar(GlobalSettings.from_yaml(repo), cache_dir=tmp_path / "cache")
+
+
+@fixture
+def logins(monkeypatch: Any) -> list[str]:
+    # An expired schedz token. Returns what tried to log in with a browser.
+    import google.auth.transport.requests
+    import schedz.google
+
+    token = schedz.google.token_path()
+    assert Path(os.environ["XDG_CONFIG_HOME"]) in token.parents
+    _write(
+        token,
+        json.dumps(
+            {
+                "token": "old",
+                "refresh_token": "refresh",
+                "client_id": "id",
+                "client_secret": "secret",
+                "expiry": "2026-01-01T00:00:00Z",
+            }
+        ),
+    )
+    _write(schedz.google.client_secrets_path(), "{}")
+    attempts: list[str] = []
+
+    class Flow:
+        @classmethod
+        def from_client_secrets_file(cls, *args: Any) -> "Flow":
+            return cls()
+
+        def run_local_server(self, **kwargs: Any) -> Any:
+            attempts.append("login")
+            msg = "no browser here"
+            raise OSError(msg)
+
+    def request(*args: Any, **kwargs: Any) -> Any:
+        msg = "the tests don't reach Google"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(schedz.google, "InstalledAppFlow", Flow)
+    monkeypatch.setattr(google.auth.transport.requests.Request, "__call__", request)
+    return attempts
+
+
+def _refreshing(monkeypatch: Any, error: Exception | None) -> None:
+    from google.oauth2.credentials import Credentials
+
+    def refresh(self: Credentials, request: Any) -> None:
+        if error is not None:
+            raise error
+        self.token = "new"
+        self.expiry = None
+
+    monkeypatch.setattr(Credentials, "refresh", refresh)
+
+
+def test_a_refused_refresh_fails_without_logging_in(
+    repo: Path, tmp_path: Path, monkeypatch: Any, logins: list[str]
+) -> None:
+    settings = GlobalSettings.from_yaml(repo)
+    cache = tmp_path / "cache"
+    now = datetime(2026, 11, 8, 9, tzinfo=UTC)
+    _refreshing(
+        monkeypatch,
+        RefreshError("invalid_grant: Token has been expired or revoked.", {}),
+    )
+
+    with raises(CalendarUnavailableError, match=r"revoked.*deckz sessions --login"):
+        read_calendar(settings, cache_dir=cache, now=now)
+
+    with monkeypatch.context() as patch:
+        _fetching(patch, [_event("Acme - ABC - CV", "2026-02-02")])
+        read_calendar(settings, cache_dir=cache, now=now)
+    stale = read_calendar(settings, cache_dir=cache, now=now + timedelta(hours=25))
+
+    assert len(stale.engagements) == 1
+    assert stale.note is not None
+    assert "deckz sessions --login" in stale.note
+    assert logins == []
+
+    with raises(CalendarError, match="no browser here"):
+        read_calendar(settings, cache_dir=cache / "empty", now=now, login=True)
+    assert logins == ["login"]
+
+
+def test_the_dashboard_never_logs_in(
+    repo: Path, monkeypatch: Any, logins: list[str]
+) -> None:
+    from deckz.dashboard import dashboard
+
+    _refreshing(monkeypatch, RefreshError("invalid_grant", {}))
+    _write(repo / "deckz.yml", f"{_DECKZ_YML}review:\n  dir: reviews\n")
+
+    report = dashboard(GlobalSettings.from_yaml(repo), refresh=True)
+
+    assert not report.sessions.available
+    assert "deckz sessions --login" in (report.sessions.why or "")
+    assert logins == []
+
+
+def test_google_failing_to_refresh_does_not_ask_for_a_login(
+    repo: Path, tmp_path: Path, monkeypatch: Any, logins: list[str]
+) -> None:
+    _refreshing(monkeypatch, RefreshError("server_error", {}, retryable=True))
+
+    with raises(CalendarError, match="failed: server_error") as caught:
+        read_calendar(GlobalSettings.from_yaml(repo), cache_dir=tmp_path / "cache")
+
+    assert not isinstance(caught.value, CalendarUnavailableError)
+    assert logins == []
+
+
+def test_an_unreadable_token_asks_for_a_login(
+    repo: Path, tmp_path: Path, logins: list[str]
+) -> None:
+    import schedz.google
+
+    schedz.google.token_path().write_text("{}", encoding="utf8")
+
+    with raises(CalendarUnavailableError, match="deckz sessions --login"):
+        read_calendar(GlobalSettings.from_yaml(repo), cache_dir=tmp_path / "cache")
+
+    assert logins == []
+
+
+def test_an_expired_token_is_refreshed_without_rewriting_it(
+    repo: Path, tmp_path: Path, monkeypatch: Any, logins: list[str]
+) -> None:
+    import schedz.google
+
+    token = schedz.google.token_path()
+    before = token.read_text(encoding="utf8")
+    _refreshing(monkeypatch, None)
+    monkeypatch.setattr(schedz.google, "calendar_service", lambda creds: creds.token)
+    monkeypatch.setattr(
+        schedz.google,
+        "fetch_events",
+        lambda service, calendar_id: [
+            _event(f"Acme - ABC - {service}", "2026-02-02"),
+        ],
+    )
+
+    found = read_calendar(GlobalSettings.from_yaml(repo), cache_dir=tmp_path / "cache")
+
+    assert [e.place for e in found.engagements] == ["new"]
+    assert token.read_text(encoding="utf8") == before
+    assert logins == []
 
 
 def test_without_calendar_settings_reading_fails_with_the_fix(

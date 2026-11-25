@@ -55,6 +55,9 @@ library invoicez bills from: one login serves both.
    token lands in `~/.config/schedz/`, next to the OAuth client secrets that
    schedz's README says how to create. If invoicez already logged in before it read
    its calendar through schedz, any `invoicez gcal` command moves its files there.
+   Google may stop accepting the token (it expires, or you revoke it): `deckz sessions`
+   then says to log in again, and the events read last serve until you do. No
+   other command, nor `deckz sessions` without `--login`, opens a browser.
 
 Without the extra, the settings or the login, `deckz sessions` says which is
 missing, and everything else in deckz works as before.

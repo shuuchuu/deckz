@@ -31,8 +31,8 @@ def sessions(
 
     Needs the calendar extra (`pip install "deckz[calendar]"`), your
     `~/.config/deckz/calendar.yml` (calendar ids, title pattern) and a login
-    (`--login`, once, shared with invoicez). The events are cached in your cache
-    directory for `cache_hours` (24 by default).
+    (`--login`, again once Google no longer accepts it, shared with invoicez). The
+    events are cached in your cache directory for `cache_hours` (24 by default).
 
     Args:
         json: Print one JSON object instead: `{decks: [{deck, sessions}],

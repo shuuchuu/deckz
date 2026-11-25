@@ -64,9 +64,35 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** nothing.
-- **Next:** K1. No answer from the user is needed for K1 to K4.
+- **Done:** K1.
+- **Next:** K2. No answer from the user is needed for K2 to K4.
 - **Questions:** none.
 - **Answers:** none.
 
 ## Log
+
+### K1, no login page where none is promised (2026-11-25)
+
+Fixed in deckz, schedz unchanged (nothing to release): `extras.calendar` reads schedz's
+token file and refreshes it itself unless `login=True`, with schedz's public pieces
+(`token_path`, `SCOPES`, `calendar_service`, `fetch_events`). schedz's `credentials()`,
+the one that opens the browser, is called by `deckz sessions --login` only. Four cases
+now name `deckz sessions --login`: no token, a token file that can't be read, a refresh
+Google refuses, and a token revoked while reading. Google's own failures (a `RefreshError`
+marked retryable) and the network stay a "reading Google Calendar failed". In all of
+them the cache serves, as before.
+
+The refreshed token isn't written back: the file stays schedz's, and a read costs one
+refresh per calendar every `cache_hours` (the refresh token stays valid).
+`calendar.logged_in` had no other caller and is gone.
+
+Tests (`tests/test_sessions.py`, the login flow faked): the refused refresh without and
+with a cache, then with `login=True` (it does log in); `dashboard`; a retryable refusal;
+an unreadable token; a token refreshed and not rewritten. All five fail on the former
+code.
+
+Tried on a slides workspace, with a scratch `XDG_CONFIG_HOME` (a made-up expired token,
+which Google refuses: `invalid_client`) and `BROWSER` set to a script that only leaves a
+mark: `deckz sessions` on main opens it, the new code's `sessions`, `sessions --refresh`
+and `dashboard --json` don't, and `dashboard` with an old cache shows its events with the
+note. Not tried: the person's own token (it reaches their account).

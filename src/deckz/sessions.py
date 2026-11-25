@@ -214,14 +214,15 @@ def read_calendar(
         settings: The settings: their user config directory holds
             `calendar.yml`.
         refresh: Read Google Calendar now, whatever the cache's age.
-        login: Log in (in a browser) when schedz has no token yet.
+        login: Log in (in a browser) when schedz has no token, or Google refuses
+            to refresh it. Without it, no browser is ever opened.
         events_file: Read the raw events from this JSON file instead (e.g.
             an anonymised fixture): no cache, no Google.
         cache_dir: Where the events are cached (default: `default_cache_dir`).
         now: The current time (default: now).
 
     It also raises `CalendarUnavailableError` when the calendar extra,
-    `calendar.yml` or a login is missing (and no cache serves),
+    `calendar.yml` or a valid login is missing (and no cache serves),
     `CalendarError` when `calendar.yml` is invalid.
 
     Returns:

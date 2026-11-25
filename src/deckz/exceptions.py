@@ -175,7 +175,7 @@ class CalendarError(DeckzError):
 
 
 class CalendarUnavailableError(CalendarError):
-    """The calendar isn't set up here: no extra, no settings or no login.
+    """The calendar isn't set up here: no extra, no settings or no valid login.
 
     Everything but the sessions works without it.
     """

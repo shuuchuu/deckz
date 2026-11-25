@@ -12,7 +12,7 @@ from typing import Any, Self
 from pydantic import Field, ValidationError, model_validator
 from schedz.exceptions import SchedzError
 from schedz.grouping import Engagement
-from schedz.loading import fetch_calendar, read_engagements, read_events_file
+from schedz.loading import google_api, read_engagements, read_events_file
 from schedz.settings import CalendarSettings
 from yaml import YAMLError, safe_load
 
@@ -106,22 +106,31 @@ def load_settings(user_config_dir: Path) -> UserCalendarSettings:
         raise CalendarError(msg) from e
 
 
-def logged_in() -> bool:
-    """Whether schedz has a token: reading the calendar won't open a browser.
+LOGIN_HINT = (
+    "run `deckz sessions --login` (it opens a browser; the token is shared with "
+    "invoicez)"
+)
 
-    Returns:
-        True when the token file exists (it may still need a refresh).
 
-    Raises:
-        CalendarUnavailableError: If the Google libraries are missing.
-    """
-    from schedz.loading import google_api
+def _cached_credentials(google: Any) -> Any:
+    # schedz's token, refreshed if expired. Not schedz's `credentials()`: it logs in,
+    # in a browser, when the token is missing or its refresh is refused. The refreshed
+    # token isn't stored (the refresh token stays the same): the file stays schedz's.
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
 
+    path = google.token_path()
+    if not path.is_file():
+        msg = f"not logged in to Google Calendar: {LOGIN_HINT}"
+        raise CalendarUnavailableError(msg)
     try:
-        google = google_api(INSTALL_HINT)
-    except SchedzError as e:
-        raise CalendarUnavailableError(str(e)) from e
-    return google.token_path().is_file()
+        credentials = Credentials.from_authorized_user_file(str(path), google.SCOPES)
+    except ValueError as e:
+        msg = f"the Google Calendar token {path} can't be read ({e}): {LOGIN_HINT}"
+        raise CalendarUnavailableError(msg) from e
+    if not credentials.valid:
+        credentials.refresh(Request())
+    return credentials
 
 
 def fetch_events(calendar_id: str, *, login: bool) -> list[dict[str, Any]]:
@@ -129,27 +138,38 @@ def fetch_events(calendar_id: str, *, login: bool) -> list[dict[str, Any]]:
 
     Args:
         calendar_id: The calendar to read.
-        login: Log in (in a browser) when schedz has no token yet, instead of
-            failing.
+        login: Log in (in a browser) when schedz has no token, or Google refuses
+            to refresh it, instead of failing.
 
     Returns:
         The raw events.
 
     Raises:
-        CalendarUnavailableError: If the Google libraries are missing, or no
-            token is cached and `login` is false.
+        CalendarUnavailableError: If the Google libraries are missing, or
+            `login` is false and reading needs one.
         CalendarError: If reading the calendar fails.
     """
-    if not login and not logged_in():
-        msg = (
-            "not logged in to Google Calendar: run `deckz sessions --login` once "
-            "(it opens a browser; the token is shared with invoicez)"
-        )
-        raise CalendarUnavailableError(msg)
     try:
-        return fetch_calendar(calendar_id, INSTALL_HINT)
+        google = google_api(INSTALL_HINT)
     except SchedzError as e:
         raise CalendarUnavailableError(str(e)) from e
+    from google.auth.exceptions import RefreshError
+
+    try:
+        credentials = google.credentials() if login else _cached_credentials(google)
+        return google.fetch_events(google.calendar_service(credentials), calendar_id)
+    except CalendarError:
+        raise
+    except SchedzError as e:
+        raise CalendarUnavailableError(str(e)) from e
+    except RefreshError as e:
+        reason = e.args[0] if e.args else e
+        # Google itself failing: logging in again wouldn't help.
+        if e.retryable:
+            msg = f"reading Google Calendar failed: {reason}"
+            raise CalendarError(msg) from e
+        msg = f"the Google Calendar login is no longer valid ({reason}): {LOGIN_HINT}"
+        raise CalendarUnavailableError(msg) from e
     # The network, OAuth and the Google API each raise their own exceptions:
     # all of them mean the calendar couldn't be read this time.
     except Exception as e:
