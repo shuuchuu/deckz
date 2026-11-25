@@ -2001,7 +2001,8 @@ notes), most useful first:
 - ~~`deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
   every notebook again.~~ Done 2026-11-25 (`finir-studioz.md`, K7): they read each once
   since 2026-11-19; the rest of `status` takes a third of what it took.
-- Ctrl+P finds decks, not content files nor scenes; nor recent ones first.
+- ~~Ctrl+P finds decks, not content files nor scenes; nor recent ones first.~~ Done
+  2026-11-25 (`finir-studioz.md`, K8).
 - Small: a toast covers the agent's send button; the Tâches log isn't kept at its
   end; the watches and agents aren't counted in the memory item nor held under the
   threshold; a GPU pass's estimate may change before the machine starts (say so, or

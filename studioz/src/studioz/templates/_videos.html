@@ -17,7 +17,7 @@
       <ul>
         {% for scene in group %}
         <li class="video-item{% if scene.video == current %} current{% endif %}">
-          <a href="/espaces/{{ workspace.name }}/videos/{{ scene.video }}"
+          <a href="/espaces/{{ workspace.name }}/videos/{{ scene.video }}" data-video="{{ scene.video }}"
              title="{{ scene.scene }} : {% for r in scene.renders %}{{ r.language or 'toutes les langues' }} {{ states[r.state] }}{{ ' (' ~ r.quality ~ ')' if r.quality }}{{ ', ' if not loop.last }}{% endfor %}">
             <span class="video-name">{{ scene.video.rpartition("/")[2] }}</span>
             <span class="video-state" data-state="{{ scene.state }}">{{ states[scene.state] }}</span>

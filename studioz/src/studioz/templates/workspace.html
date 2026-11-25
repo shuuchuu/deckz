@@ -1,13 +1,25 @@
+{#- A workspace's page: what to do first, and a file opened from Ctrl+P on a
+    page without an editor (`?fichier=`, `workspace.js`). -#}
 {% extends "workspace_base.html" %}
 {% block title %}{{ workspace.name }}{% endblock %}
+{% block page_head %}
+<script type="module" src="/static/workspace.js"></script>
+{% endblock %}
 {% block main %}
-<main class="preview">
-  <p class="empty">Choisissez une formation dans la barre latérale, écrivez à l'agent, ou commencez un workflow.</p>
-  <section class="workflows-section">
-    <h2>Avec l'agent</h2>
-    {% set deck = "" %}
-    {% include "_workflow_list.html" %}
-  </section>
-  <p class="hint">Dossier de l'espace : <code>{{ workspace.worktree.path }}</code></p>
+<main class="deck" id="workspace-page" data-files="/espaces/{{ workspace.name }}/fichiers" data-file="{{ file }}">
+  <div class="deck-body">
+    <div class="viewer-area preview">
+      <p class="empty">Choisissez une formation dans la barre latérale, cherchez un fichier (Ctrl+P), écrivez à l'agent, ou commencez un workflow.</p>
+      <section class="workflows-section">
+        <h2>Avec l'agent</h2>
+        {% set deck = "" %}
+        {% include "_workflow_list.html" %}
+      </section>
+      <p class="hint">Dossier de l'espace : <code>{{ workspace.worktree.path }}</code></p>
+      <p class="notice" id="notice" role="status"></p>
+    </div>
+    <div class="sash" data-side="split" title="Glisser pour partager autrement, double-cliquer pour moitié-moitié"></div>
+    {% include "_editor_pane.html" %}
+  </div>
 </main>
 {% endblock %}

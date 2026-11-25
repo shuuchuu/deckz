@@ -32,7 +32,7 @@
           {% set edited = found | selectattr("file", "in", changed) | list %}
           <input type="checkbox" class="lab-pick" name="tp" value="{{ name }}" aria-label="Cocher {{ name }} pour l'exécuter sur GPU">
           <a class="lab-kind{% if name == current %} current{% endif %}{% if edited %} changed{% endif %}"
-             href="/espaces/{{ workspace.name }}/tp/{{ name }}"
+             href="/espaces/{{ workspace.name }}/tp/{{ name }}" data-lab="{{ name }}"
              title="{{ name }} ({{ found | map(attribute='language') | join(', ') }}){% if edited %}, modifié : {{ edited | map(attribute='language') | join(', ') }}{% endif %}">{{ kinds.get(kind, kind) }}{% if found | length < 2 %} <small>{{ found[0].language }}</small>{% endif %}</a>
           {% endfor %}
         </li>

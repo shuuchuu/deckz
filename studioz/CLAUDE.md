@@ -20,9 +20,13 @@ closing on the response's `job-started` event), the agent on the right, all resi
 and hidden by Ctrl+B / Ctrl+J / Ctrl+Alt+B (kept per browser), and a status bar. On
 a deck page the PDF and the editor share the page by a ratio (`--split`), side by
 side or, when narrow, one above the other. Ctrl+P (or the title bar's search) finds a
-deck, Ctrl+Maj+P, F1 or ">" a command (`static/palette.js`): the commands are hidden
+deck, a scene, a notebook (the sidebar's lists) or a content or deck file
+(`sources.material`), what was opened last first (kept per browser and workspace),
+Ctrl+Maj+P, F1 or ">" a command (`static/palette.js`): the commands are hidden
 buttons (`_commands.html`) carrying what the page's own buttons carry, so running one
-clicks it.
+clicks it. A file picked opens in the page's editor (the `open-file` event,
+`editor.js`), or on a page without one (a notebook's) in the workspace page's
+(`?fichier=`, `workspace.js`).
 Mind class names: pdf.js's stylesheet and pages use `.page`, `.sidebar`, and the deck
 page has `.deck`, `.waiting` (`[hidden]` wins over any of them).
 `studioz.watches` runs one `deckz run --watch` per workspace (the workspace's

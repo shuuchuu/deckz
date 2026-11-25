@@ -368,7 +368,14 @@ def create(
 
 
 @router.get("/espaces/{name}", response_class=HTMLResponse)
-def workspace(request: Request, studio: StudioDep, name: str) -> Response:
+def workspace(
+    request: Request, studio: StudioDep, name: str, fichier: str = ""
+) -> Response:
+    """The workspace's page, the file `fichier` open in its editor if given.
+
+    Returns:
+        The page.
+    """
     found = studio.workspace(name)
     workspaces.mark_used(found.worktree.path)
     _fetch_soon(studio)
@@ -376,6 +383,7 @@ def workspace(request: Request, studio: StudioDep, name: str) -> Response:
         request,
         "workspace.html",
         workspace=found,
+        file=fichier,
         decks=workspaces.decks(found.worktree.path),
         declared=workflows.declared(found.worktree.path),
     )
@@ -623,6 +631,21 @@ def deck_page(
         view="changes" if vue == "modifications" else "slides",
         declared=workflows.declared(found.worktree.path),
     )
+
+
+@router.get("/espaces/{name}/fichiers")
+def material(studio: StudioDep, name: str) -> Response:
+    """The content and deck files, which Ctrl+P finds (`palette.js`).
+
+    Returns:
+        `{"content", "files"}`: the content directory, and the files, \
+        relative to the workspace.
+    """
+    path = studio.workspace(name).worktree.path
+    paths = studio.settings.paths
+    content = paths.content_dir.relative_to(paths.git_dir)
+    files = sources.material(path, content, workspaces.decks(path))
+    return JSONResponse({"content": content.as_posix(), "files": files})
 
 
 @router.get("/espaces/{name}/fichiers/{file:path}")

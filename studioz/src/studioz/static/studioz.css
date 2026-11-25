@@ -196,7 +196,7 @@ tr.closed td { color: var(--muted); }
 
 /* The Maintenance page (`maintenance.html`): the dashboard where a deck's page
    has the PDF, each row opening its file in the editor beside it. */
-.maintenance-area { background: var(--bg); }
+.maintenance-area, .viewer-area.preview { background: var(--bg); }
 .maintenance { position: absolute; inset: 0; overflow: auto; padding: 0.8rem 1rem; }
 .maintenance-bar { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
 .maintenance h2:first-of-type { margin-top: 0.8rem; }

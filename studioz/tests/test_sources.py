@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pytest import raises
-from studioz.sources import ChangedOnDiskError, read, save, source
+from studioz.sources import ChangedOnDiskError, material, read, save, source
 
 ORIGIN = {"Origin": "http://localhost:8421"}
 FILES = "/espaces/demo/fichiers"
@@ -143,3 +143,51 @@ def test_frames_from_what_the_build_recorded(
 
     hello = {"title": "Hello", "file": "content/greeting/hello.md", "line": 2}
     assert client.get(url).json() == {"frames": [{"page": 3, **hello}]}
+
+
+def test_the_content_and_deck_files_are_listed(
+    client: TestClient, workspace: Path
+) -> None:
+    _content(workspace)
+    deck = workspace / "client" / "abc"
+    for file in (
+        "content/greeting/greeting.yml",
+        "content/greeting/plot.py",
+        "content/.draft/x.md",
+        "content/greeting/.hello.md.swp.md",
+        "client/abc/content/local.md",
+        "client/abc/.build/x.md",
+        "docs/guide.md",
+    ):
+        path = workspace / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf8")
+    # A deck inside another's directory: each file once.
+    (deck / "short").mkdir()
+    (deck / "short" / "deck.yml").write_text("name: short\n", encoding="utf8")
+    expected = [
+        "client/abc/content/local.md",
+        "client/abc/deck.yml",
+        "client/abc/short/deck.yml",
+        "content/greeting/greeting.yml",
+        "content/greeting/hello.md",
+    ]
+
+    decks = ["client/abc", "client/abc/short"]
+    assert material(workspace, Path("content"), decks) == expected
+    assert client.get(FILES).json() == {"content": "content", "files": expected}
+    # Each is one the editor opens.
+    for file in expected:
+        assert client.get(f"{FILES}/{file}").status_code == 200, file
+
+
+def test_the_workspace_page_opens_a_file(client: TestClient, workspace: Path) -> None:
+    _content(workspace)
+
+    page = client.get(
+        "/espaces/demo", params={"fichier": "content/greeting/hello.md"}
+    ).text
+
+    assert 'data-file="content/greeting/hello.md"' in page
+    assert 'id="editor-pane"' in page
+    assert 'data-file=""' in client.get("/espaces/demo").text

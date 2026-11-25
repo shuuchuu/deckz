@@ -7,7 +7,9 @@ changed on disk since the editor read it (another editor, the agent): each
 read gives the file's version, and a save names the version it replaces.
 """
 
+from collections.abc import Iterable
 from hashlib import sha256
+from os import walk
 from pathlib import Path
 from shutil import copymode
 from tempfile import NamedTemporaryFile
@@ -50,6 +52,31 @@ def source(workspace: Path, file: str, scenes: Path | None = None) -> Path | Non
     if not path.resolve().is_relative_to(workspace.resolve()):
         return None
     return path
+
+
+def material(workspace: Path, content: Path, decks: Iterable[str]) -> list[str]:
+    """The files a person looks for by name: the content and the decks' own.
+
+    Args:
+        workspace: The workspace.
+        content: The shared content directory, relative to it.
+        decks: The decks' directories, relative to it.
+
+    Returns:
+        The editable files under any of them, through no hidden directory, \
+        relative to the workspace, sorted.
+    """
+    found = set()
+    for directory in {content.as_posix(), *decks}:
+        for root, dirs, files in walk(workspace / directory):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            folder = Path(root).relative_to(workspace)
+            found.update(
+                (folder / file).as_posix()
+                for file in files
+                if Path(file).suffix in EDITABLE and not file.startswith(".")
+            )
+    return sorted(found)
 
 
 def _version(data: bytes) -> str:

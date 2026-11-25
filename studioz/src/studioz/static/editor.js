@@ -78,6 +78,13 @@ export class SourceEditor {
     window.addEventListener("beforeunload", (event) => {
       if (this.dirty) event.preventDefault();
     });
+    // Ctrl+P opens a file here (`palette.js`), at the place it's at if it's
+    // open already.
+    document.addEventListener("open-file", (event) => {
+      event.preventDefault();
+      if (event.detail === this.file) this.view.focus();
+      else this.open(event.detail, 1);
+    });
   }
 
   get dirty() {
@@ -165,6 +172,7 @@ export class SourceEditor {
       this.showPath(file);
       this.setStatus("saved");
       this.pane.hidden = false;
+      document.dispatchEvent(new CustomEvent("file-opened", { detail: file }));
     }
     this.say(null);
     this.goTo(line);
