@@ -25,8 +25,8 @@ Phase 8 (what you publish no longer depends on where you click) was planned on
 are done, what's left is in each one's **Left**. Phase 7's "Also left" and the open items
 that needed nobody were closed on 2026-11-25 (`archive/finir-studioz.md`, K1 to K9).
 **Next:** what needs a person, phase 6's increment 5 (the colleague's next afternoon
-measured), "Then, with the colleague" (below phase 5), a real GPU pass from studioz, and
-the answer to "A GPU whose price rises" (first of "Open items"); then the open items.
+measured), "Then, with the colleague" (below phase 5) and a real GPU pass from studioz;
+then the open items, "A GPU whose price rises" first (decided 2026-11-25, needs nobody).
 A GPU pass rents a machine that costs money: never
 start one without the user saying so. `git log
 origin/main..main` in
@@ -109,12 +109,11 @@ yielding the SDK's own message objects; nothing in them touches the network.
 
 Found along the way, not done (each increment's "Left" has the rest):
 
-- **A GPU whose price rises** (a question, asked 2026-11-25, no answer yet). The price of
+- **A GPU whose price rises** (decided by the user 2026-11-25, to do). The price of
   a GPU may rise between studioz's modal, where the person accepts it, and the machine's
-  start (seen once: $0.134 then $0.191 an hour, phase 5, increment 5). Should the pass
-  then be refused, naming the new price, or go on and only say so? Recommendation:
-  refuse, through a `deckz labs gpu pass --max-price` off by default, which studioz sets
-  to the price it showed; in a terminal nothing changes.
+  start (seen once: $0.134 then $0.191 an hour, phase 5, increment 5). The pass is then
+  refused, naming the new price: a `deckz labs gpu pass --max-price`, off by default, which
+  studioz sets to the price it showed; in a terminal nothing changes.
 - **Left by `archive/finir-studioz.md`** (2026-11-25; its "Log" has the details):
   - *Seen only by the user:* deckz's CI green after the push (K2); `deckz sessions` with
     their own expired Google token (K1); a real `deckz upload --reserve` (K4); a real
