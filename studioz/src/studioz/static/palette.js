@@ -157,7 +157,11 @@ function matching(query) {
       ...item,
       rank: (item.score < SCATTERED ? ranks.get(item.key) : undefined) ?? Infinity,
     }))
-    .sort((a, b) => (a.rank === b.rank ? a.score - b.score : a.rank - b.rank));
+    // As good: the shortest, so that a file comes before its translation; with
+    // no query, the lists as they are.
+    .sort((a, b) => (a.rank === b.rank
+      ? a.score - b.score || (words.length ? a.label.length - b.label.length : 0)
+      : a.rank - b.rank));
 }
 
 function matchingCommands(query) {

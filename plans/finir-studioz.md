@@ -63,11 +63,11 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3, K4, K5, K6, K7.
-- **Next:** K8 (as many of its items as fit, one commit each), then K9. No answer is needed
-  but for the `--max-price` item.
+- **Done:** K1, K2, K3, K4, K5, K6, K7, K8 but its `--max-price` item.
+- **Next:** K9. If question 1 is still unanswered, its item goes to `studioz.md` with the
+  other remains; if it's answered, the item comes first.
 - **Questions:**
-  1. (blocks one item of K8 only.) The price of a GPU may rise between studioz's modal,
+  1. (blocks K8's last item only.) The price of a GPU may rise between studioz's modal,
      where the person accepts it, and the machine's start. Should the run then be refused,
      naming the new price, or go on and only say so? Recommendation: refuse, through a
      `deckz labs gpu pass --max-price` off by default, which studioz sets to the price it
@@ -271,3 +271,50 @@ the oldest date. The whole suite: 1464 passed, 1 skipped.
 **Left:** the checks are now most of it (slides' `python`, a type checker, about 27 s of
 wall and 43 of CPU); `affected_decks` reads every deck's files again (7 s); `find_secrets`
 runs on the published notebooks and, in `lab-secrets`, on the working tree's (1 s each).
+
+### K8, smaller ones (2026-11-25)
+
+One commit each, all but `--max-price` (question 1):
+
+- **Ctrl+P** finds the content and deck files (3,020 on slides), the scenes and the
+  notebooks besides the decks, what was opened last first (per browser and workspace, but
+  what the page shows already); the words of a query match in any order, in a name before
+  in its folders. A file opens in the page's editor; from a page without one (a
+  notebook's), in the workspace page's, which has one now (`?fichier=`).
+- **Toasts** sit beside the agent's panel, no longer over its send button.
+- **The Tâches log**: the phase 5 fix held only while the tab was shown; a log that grew
+  while it was hidden stayed at its start once shown. Fixed.
+- **The memory item** opens a dialog: the watches, the last commit's builds, the running
+  jobs and the agents, each with its workspace and what it takes with its children, then
+  the rest of studioz. They still never wait for memory (`studioz.md`, "Machine load").
+- **The frames in the Plan**, under their headings; a heading without sections starts
+  closed, so that the Plan starts as before. Titles as text, there and on the agent's
+  slide line (a frame without one goes by its file's name).
+- **"Retirer"** beside the slide in view drops it from the message being written, until
+  it's sent ("Joindre" puts it back).
+
+Found on the way: `test_a_pass_job_is_stopped_from_the_dialog` failed once in the hook.
+Python swallows a Ctrl-C raised in importlib's own callbacks while it imports (2 of 600
+processes interrupted in their first 250 ms, outside pytest); the test stopped the pass
+before it had begun, and now waits for it. A real pass stopped in its first second could
+go on until studioz's 300 s grace ends: not changed, since a second Ctrl-C would cut short
+the destruction of a machine.
+
+Tests: the files listed and opened, the memory dialog (a watch, a baseline's build and a
+job that hold memory, an agent's process found by its workspace), the agents connected.
+The whole suite at each commit, clean. The JavaScript has no test of its own.
+
+Tried on a slides workspace, in headless Chromium, studioz's fetch off and no usage spent
+(`--model claude-nonexistent-9`): each item above, on the Fortinet deck's page, the
+workspace's, a notebook's, a scene's and the Maintenance page, at 1500, 1300 and 650 px
+wide; the dialog with a watch, a job and an agent running. Not looked at: a baseline's
+build in the dialog (tests only), a deck whose frames come before any heading.
+
+**Left:** a deck's watch stopped by itself once during the trial (studioz started it
+again): `watchfiles` raises `FileNotFoundError` when a file it found (a `.stamp` under
+`assets/typ`) is gone as it starts watching; `pipelines.watch` could try again. The
+Problèmes and Modifications panels still open a file on a deck's page only (the
+workspace's page has an editor now, which they don't use).
+
+In the history, `8c612f1` and the next ones have some CSS rules a few lines off (staged by
+hunk); the last commit puts them in place.

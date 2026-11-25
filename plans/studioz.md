@@ -1961,10 +1961,10 @@ the first one first, since it stops a newcomer before anything else works.
    agent read `schedule.md` at once and answer about its two bullets. Found on the
    way: a first version compared the slide with the previous one field by field, and
    on a frameless first page never set `data-slide` at all (`null` equal to
-   `undefined`); it now compares the JSON. **Left:** the person can't drop the slide
+   `undefined`); it now compares the JSON. **Left:** ~~the person can't drop the slide
    from a message (VS Code's chat lets one untick the current file); a title shows
    Typst's markup as the build recorded it (`*Skills*\ :`), which the agent reads
-   well but the line shows raw.
+   well but the line shows raw.~~ Done 2026-11-25 (`finir-studioz.md`, K8).
 4. **The PDF's bookmarks**: done 2026-10-23. **Found:** Typst's outline has the
    deck's parts, sections and subsections, not its frames (`mutool show … outline`
    on the Fortinet handout: 20 entries on 3 levels, "Informations sur la formation"
@@ -1986,9 +1986,10 @@ the first one first, since it stops a newcomer before anything else works.
    which was marked once opened; "AI Act" clicked from the before/after view went
    back to the slides at p. 77; the Plan folded stayed so after a reload. No page
    error. Not tried for real: a heading opened kept across a rebuild (the code keys
-   it like the deck tree's folders). **Left:** the frames themselves aren't in the
+   it like the deck tree's folders). **Left:** ~~the frames themselves aren't in the
    tree (the build's `/cadres` has them, with their files: a third level of frames
-   under each section would make the Plan a table of contents of the slides).
+   under each section would make the Plan a table of contents of the slides).~~ Done
+   2026-11-25 (`finir-studioz.md`, K8).
 
 **Also left** (from the review of what's open, 2026-10-21; not the colleague's
 notes), most useful first:
@@ -2003,10 +2004,10 @@ notes), most useful first:
   since 2026-11-19; the rest of `status` takes a third of what it took.
 - ~~Ctrl+P finds decks, not content files nor scenes; nor recent ones first.~~ Done
   2026-11-25 (`finir-studioz.md`, K8).
-- Small: a toast covers the agent's send button; the Tâches log isn't kept at its
-  end; the watches and agents aren't counted in the memory item nor held under the
-  threshold; a GPU pass's estimate may change before the machine starts (say so, or
-  a `--max-price`).
+- Small: ~~a toast covers the agent's send button; the Tâches log isn't kept at its
+  end; the watches and agents aren't counted in the memory item~~ (done 2026-11-25,
+  `finir-studioz.md`, K8) nor held under the threshold; a GPU pass's estimate may change
+  before the machine starts (say so, or a `--max-price`: asked in `finir-studioz.md`).
 
 ### Phase 8: what you publish no longer depends on where you click (planned 2026-10-23)
 
@@ -2300,8 +2301,8 @@ phase 7".
   attente de mémoire", the memory item orange), the first stopped while held, the
   second started by "Lancer quand même" and built; at 3 GiB, the item plain (6.4 GiB
   available of 15.3). **Left:** the watches, the baselines' builds and the agents
-  aren't jobs and never wait; what takes the memory isn't shown (each workspace's
-  watch and agent).
+  aren't jobs and never wait; ~~what takes the memory isn't shown (each workspace's
+  watch and agent)~~ (done 2026-11-25: the item's dialog, `finir-studioz.md`, K8).
 - **Long-lived workspaces drift.** A workspace kept for weeks diverges from the
   upstream branch and conflicts at Sync. studioz shows how far behind it is and
   offers the update early; the agent helps with conflicts, but the person sees the
