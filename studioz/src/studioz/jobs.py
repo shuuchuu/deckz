@@ -358,6 +358,19 @@ class Jobs:
         with self._lock:
             return next((j for j in self._known(workspace) if j.id == job_id), None)
 
+    def running(self) -> list[tuple[Job, int]]:
+        """The jobs whose step is running.
+
+        Returns:
+            Each with its process's id.
+        """
+        with self._lock:
+            return [
+                (job, job.process.pid)
+                for job in self._jobs
+                if job.process is not None and job.process.poll() is None
+            ]
+
     def _start_next(self, workspace: Path, lane: str) -> bool:
         """Start the lane's next job, unless one runs or memory is short.
 

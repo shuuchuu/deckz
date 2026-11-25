@@ -316,6 +316,20 @@ class Baselines:
         _store(workspace, commit, deck, lang, directory)
         return None
 
+    def running(self) -> list[tuple[Path, str, Lang, int]]:
+        """The builds under way.
+
+        Returns:
+            Each one's workspace, deck, language and process's id.
+        """
+        with self._lock:
+            return [
+                (workspace, deck, lang, job.process.pid)
+                for workspace, state in self._workspaces.items()
+                for (_, deck, lang), job in state.jobs.items()
+                if job.process is not None and job.process.poll() is None
+            ]
+
     def stop_all(self) -> None:
         """Stop the builds under way; their scratch checkouts are removed."""
         with self._lock:

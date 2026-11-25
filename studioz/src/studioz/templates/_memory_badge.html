@@ -1,8 +1,10 @@
 {#- The status bar's memory item: what the machine has available. Under the
-    threshold, studioz holds the builds and renders back (`studioz.jobs`). -#}
+    threshold, studioz holds the builds and renders back (`studioz.jobs`). A
+    click shows what studioz runs (`_memory.html`). -#}
 {% if found %}
-<span class="status-item memory-badge"{% if min_free and found.available < min_free %} data-state="short"{% endif %}
+<button type="button" class="status-item memory-badge"{% if min_free and found.available < min_free %} data-state="short"{% endif %}
+      data-dialog="#action-dialog" data-url="/memoire/detail"
       title="Mémoire disponible : {{ found.available | gib }} sur {{ found.total | gib }}.
-{%- if min_free %} Sous {{ min_free | gib }}, studioz fait attendre les constructions et les rendus qu'on lance (« Lancer quand même » les démarre).{% endif %}">
-  Mémoire : {{ found.available | gib }}</span>
+{%- if min_free %} Sous {{ min_free | gib }}, studioz fait attendre les constructions et les rendus qu'on lance (« Lancer quand même » les démarre).{% endif %} Cliquer pour voir ce que studioz fait tourner.">
+  Mémoire : {{ found.available | gib }}</button>
 {% endif %}

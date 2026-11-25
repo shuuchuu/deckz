@@ -1,0 +1,26 @@
+{#- The memory item's dialog: what studioz runs in the workspaces, the largest
+    first, and what the rest of it takes. -#}
+<div class="commit-form memory-detail">
+  <header>
+    <h2>Mémoire</h2>
+    <button type="button" class="secondary" onclick="this.closest('dialog').close()">Fermer</button>
+  </header>
+  {% if found %}
+  <p>{{ found.available | gib }} disponibles sur {{ found.total | gib }}.
+    {%- if min_free %} Sous {{ min_free | gib }}, les constructions et les rendus qu'on lance attendent ; ce qui tourne déjà continue.{% endif %}</p>
+  {% endif %}
+  <table>
+    <thead><tr><th>Ce que studioz fait tourner</th><th>Espace</th><th>Mémoire</th></tr></thead>
+    <tbody>
+      {% for use, name in uses %}
+      <tr><td>{{ use.what }}</td><td><a href="/espaces/{{ name | urlencode }}">{{ name }}</a></td><td>{{ use.size | size }}</td></tr>
+      {% else %}
+      <tr><td colspan="3" class="empty">Aucune construction, aucune tâche ni aucun agent en cours.</td></tr>
+      {% endfor %}
+      {% if rest %}
+      <tr><td>studioz, et ses contrôles en cours</td><td></td><td>{{ rest | size }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  <p class="hint">Une construction en direct s'arrête une demi-minute après la fermeture de la page de sa formation, un agent après un quart d'heure sans message ; une tâche s'arrête depuis l'onglet Tâches.</p>
+</div>

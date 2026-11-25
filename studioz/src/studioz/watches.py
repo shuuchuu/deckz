@@ -243,6 +243,10 @@ class Watch:
             self.clients -= 1
             self.unwatched_since = monotonic()
 
+    @property
+    def pid(self) -> int:
+        return self._process.pid
+
     def alive(self) -> bool:
         return self._process.poll() is None
 
@@ -323,6 +327,10 @@ class Watches:
 
     def get(self, workspace: Path) -> Watch | None:
         return self._watches.get(workspace)
+
+    def running(self) -> list[Watch]:
+        with self._lock:
+            return [watch for watch in self._watches.values() if watch.alive()]
 
     def stop_idle(self) -> list[Watch]:
         """Stop the watches no page has followed for a while.

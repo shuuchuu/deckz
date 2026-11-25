@@ -288,6 +288,7 @@ templates.env.filters["day"] = _day
 templates.env.filters["dollars"] = _dollars
 templates.env.filters["hours"] = _hours
 templates.env.filters["gib"] = memory.gib
+templates.env.filters["size"] = _size
 templates.env.filters["markdown"] = _markdown
 templates.env.filters["workflow_text"] = workflows.text
 templates.env.filters["deck_tree"] = workspaces.deck_tree
@@ -1333,6 +1334,57 @@ def memory_badge(request: Request, studio: StudioDep) -> Response:
         "_memory_badge.html",
         found=studio.jobs.memory(),
         min_free=studio.jobs.min_free,
+    )
+
+
+def _running(studio: Studio) -> list[tuple[Path, str, int]]:
+    """What studioz runs in the workspaces.
+
+    Returns:
+        Each one's workspace, what it does, and its process's id.
+    """
+    found = [
+        (
+            watch.workspace,
+            f"construction en direct de "
+            f"{watch.deck.relative_to(watch.workspace).as_posix()} ({watch.lang})",
+            watch.pid,
+        )
+        for watch in studio.watches.running()
+    ]
+    found += [
+        (workspace, f"version du dernier commit de {deck} ({lang})", pid)
+        for workspace, deck, lang, pid in studio.baselines.running()
+    ]
+    found += [
+        (job.workspace, f"tâche : {job.title}", pid)
+        for job, pid in studio.jobs.running()
+    ]
+    found += [
+        (workspace, "agent", pid)
+        for workspace, pid in memory.agents(studio.agents.connected())
+    ]
+    return found
+
+
+@router.post("/memoire/detail", response_class=HTMLResponse)
+def memory_detail(request: Request, studio: StudioDep) -> Response:
+    """The memory item's dialog: what studioz runs, and what each takes.
+
+    Returns:
+        The dialog's content.
+    """
+    uses = memory.uses(_running(studio))
+    return _render(
+        request,
+        "_memory.html",
+        found=studio.jobs.memory(),
+        min_free=studio.jobs.min_free,
+        uses=[
+            (use, use.workspace.name.removeprefix(f"{studio.main.name}--"))
+            for use in uses
+        ],
+        rest=memory.rest(uses),
     )
 
 

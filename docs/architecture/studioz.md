@@ -29,8 +29,8 @@ flowchart LR
 2. **Imports, of studioz's own deckz.** studioz imports only read-only functions and
    types that need no build: `deckz.analyzing.frames`, `deckz.analyzing.overflow`,
    `deckz.analyzing.i18n_stale.one_sided`, `deckz.worktrees`, `deckz.setting_up`,
-   `deckz.configuring.settings`, `deckz.models`, `deckz.exceptions`, and a couple of
-   `deckz.utils` helpers.
+   `deckz.configuring.settings`, `deckz.models`, `deckz.exceptions`, `deckz.processes`
+   (what its processes take), and a couple of `deckz.utils` helpers.
 
 ## The rules
 

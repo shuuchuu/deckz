@@ -537,10 +537,10 @@ body.shell { display: flex; flex-direction: column; height: 100vh; overflow: hid
 .outline .empty.folded { display: none; }
 .outline-tree > li > a, .outline-tree ul > li > a { display: block; padding: 0.1rem 0 0.1rem 1em; }
 .outline-tree summary a { display: inline; }
+.primary-sidebar .outline-frame a:not(:hover) { color: var(--muted); }
 .primary-sidebar .outline-tree a.current { color: var(--accent); font-weight: 600; }
 .outline-tree > li > a.current, .outline-tree ul > li > a.current { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; }
 .tree-root { font-family: var(--mono); font-weight: 400; text-transform: none; letter-spacing: 0; }
-.primary-sidebar .outline-frame a:not(:hover) { color: var(--muted); }
 .primary-sidebar .workflows li { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
 .primary-sidebar .workflows button { padding: 0.15rem 0.6rem; font-size: 0.9em; text-align: left; }
 
@@ -677,15 +677,15 @@ button.status-item:hover { background: rgb(255 255 255 / 0.15); }
 #status-bell .unread { min-width: 1rem; padding: 0 0.25rem; border-radius: 999px; background: var(--bg); color: var(--accent); font-size: 0.65rem; line-height: 1rem; text-align: center; font-weight: 700; }
 .toasts, .notification-center { position: fixed; right: 0.8rem; bottom: 2.3rem; z-index: 20; width: min(26rem, calc(100vw - 1.6rem)); }
 .toasts { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.notification-center { display: flex; flex-direction: column; max-height: 60vh; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); }
-.notification-center[hidden] { display: none; }
-.notification-center header { display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem 0.3rem 0.7rem; border-bottom: 1px solid var(--line); }
-.notification-center header h2 { margin: 0 auto 0 0; }
 /* Beside the agent, never over its send button. */
 body:not(.agent-folded) .toasts { --beside: calc(min(var(--agent-width), 45vw) + 5px); right: calc(var(--beside) + 0.8rem); width: min(26rem, calc(100vw - var(--beside) - 1.6rem)); }
 @media (max-width: 700px) {
   body:not(.agent-folded) .toasts { --beside: 0px; }
 }
+.notification-center { display: flex; flex-direction: column; max-height: 60vh; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); }
+.notification-center[hidden] { display: none; }
+.notification-center header { display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem 0.3rem 0.7rem; border-bottom: 1px solid var(--line); }
+.notification-center header h2 { margin: 0 auto 0 0; }
 .notification-center header .icon { border-color: transparent; background: transparent; color: var(--muted); font-size: 0.8rem; }
 .notification-center header .icon:hover { color: var(--text); }
 .notification-list { margin: 0; padding: 0; list-style: none; overflow: auto; }
@@ -764,6 +764,10 @@ body:not(.agent-folded) .toasts { --beside: calc(min(var(--agent-width), 45vw) +
 
 /* The memory item, and a job waiting for memory. */
 .statusbar .memory-badge { font-variant-numeric: tabular-nums; }
+.memory-detail table { border-collapse: collapse; font-size: 0.9em; }
+.memory-detail th, .memory-detail td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+.memory-detail th { font-weight: 500; color: var(--muted); }
+.memory-detail th:last-child, .memory-detail td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .statusbar .memory-badge[data-state="short"] { background: #8a4b08; color: #fff; font-weight: 700; }
 .job-held { margin: 0.3rem 0; color: var(--muted); }
 .job-held button { margin-left: 0.4rem; }

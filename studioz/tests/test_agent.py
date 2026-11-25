@@ -578,12 +578,15 @@ def test_the_pages_show_the_panel(agent_client: TestClient) -> None:
 def test_a_turn_is_kept_and_resumed(
     agent_client: TestClient, workspace: Path, factory: FakeFactory
 ) -> None:
+    agents = agent_client.app.state.studio.agents  # pyrefly: ignore[missing-attribute]
+    assert agents.connected() == []
     response = agent_client.post(
         f"{BASE}/message", data={"message": "Relis\r\nla partie 2"}, headers=ORIGIN
     )
     assert response.status_code == 204
     conversation = _conversation(agent_client, workspace)
     _wait_idle(conversation)
+    assert agents.connected() == [workspace]
 
     assert factory.clients[0].prompts == ["Relis\nla partie 2"]
     assert factory.clients[0].options.resume is None

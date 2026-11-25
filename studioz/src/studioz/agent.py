@@ -1924,6 +1924,10 @@ class Conversation:
             await asyncio.wait({self._task}, timeout=10)
         await self._disconnect()
 
+    @property
+    def connected(self) -> bool:
+        return self._client is not None
+
     async def stop_if_idle(self) -> None:
         if (
             self._client is not None
@@ -1958,6 +1962,18 @@ class Agents:
 
     def _failed(self) -> None:
         self.on_failure()
+
+    def connected(self) -> list[Path]:
+        """The workspaces whose agent's process runs, in a turn or idle.
+
+        Returns:
+            Them.
+        """
+        return [
+            path
+            for path, conversation in self._conversations.items()
+            if conversation.connected
+        ]
 
     def busy(self, workspace: Path) -> bool:
         """Whether the workspace's agent is in a turn.
