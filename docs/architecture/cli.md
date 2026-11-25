@@ -51,7 +51,9 @@ that catches errors:
 - a usage error exits 2 (printed by `cyclopts`);
 - Ctrl-C stops every Typst worker and multiprocessing child (`compiler.stop()`, which
   also refuses new compilations; the deck builder cancels its queued ones), then exits
-  130. Workers start with SIGINT blocked (`_sigint_blocked`), so the Ctrl-C a terminal
+  130. A wait of the main thread that may last, like the deck builder's for its
+  compilations, has a timeout: a signal that comes just before an untimed one blocks
+  is only seen at its end. Workers start with SIGINT blocked (`_sigint_blocked`), so the Ctrl-C a terminal
   sends the whole process group leaves them to the parent.
 
 `--debug`, or `DECKZ_DEBUG=1`, re-raises instead. Anything else that escapes is a bug,

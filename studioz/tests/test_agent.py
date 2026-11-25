@@ -3,6 +3,7 @@ import json
 import subprocess
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
+from threading import Event
 from time import monotonic, sleep, time
 from typing import Any
 
@@ -23,7 +24,7 @@ from claude_agent_sdk import (
     UserMessage,
 )
 from fastapi.testclient import TestClient
-from pytest import fixture, mark, raises
+from pytest import MonkeyPatch, fixture, mark, raises
 from studioz.agent import (
     AGENT_DIR,
     OTHER,
@@ -451,6 +452,13 @@ def _wait_idle(conversation: Conversation, timeout: float = 10) -> None:
         sleep(0.02)
 
 
+def _wait_asked(factory: FakeFactory, timeout: float = 10) -> None:
+    deadline = monotonic() + timeout
+    while not (factory.clients and factory.clients[-1].prompts):
+        assert monotonic() < deadline, "the agent's turn never started"
+        sleep(0.02)
+
+
 @fixture
 def factory() -> FakeFactory:
     return FakeFactory()
@@ -588,11 +596,44 @@ def test_one_turn_at_a_time_and_stop(
     assert busy.status_code == 409
     assert busy.json() == {"error": "L'agent travaille encore"}
 
+    _wait_asked(factory)
     stopped = agent_client.post(f"{BASE}/arreter", headers=ORIGIN)
     assert stopped.status_code == 204
     _wait_idle(conversation)
     assert conversation.entries[-1].text == "Arrêté au bout de 2 s"
     assert factory.clients[0].prompts == ["attends"]
+
+
+def test_stopping_while_claude_code_starts(
+    agent_client: TestClient,
+    workspace: Path,
+    factory: FakeFactory,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    started = Event()
+
+    async def connect(_: FakeClient) -> None:
+        while not started.is_set():
+            await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(FakeClient, "connect", connect)
+    conversation = _conversation(agent_client, workspace)
+    conversation._note = "(Note.)"
+    agent_client.post(f"{BASE}/message", data={"message": "attends"}, headers=ORIGIN)
+
+    assert agent_client.post(f"{BASE}/arreter", headers=ORIGIN).status_code == 204
+    started.set()
+    _wait_idle(conversation)
+    assert conversation.entries[-1].text == (
+        "Arrêté avant de commencer : l'agent n'a pas reçu le message"
+    )
+    assert factory.clients[0].prompts == []
+
+    # The next message starts a turn, with what the agent hasn't been told yet.
+    agent_client.post(f"{BASE}/message", data={"message": "Bonjour"}, headers=ORIGIN)
+    _wait_idle(conversation)
+    assert factory.clients[0].prompts == ["(Note.)\n\nBonjour"]
+    assert conversation.entries[-1].text == "Terminé en 2 s"
 
 
 def test_not_logged_in(workspace: Path, repository: Path, factory: FakeFactory) -> None:
@@ -1199,11 +1240,15 @@ def test_login_runs_claude_code(
 
 
 def _wait_question(conversation: Conversation, timeout: float = 10) -> int:
+    # Its entry comes just after, the transcript written in between: the app's
+    # loop sees both at once, this thread may not.
     deadline = monotonic() + timeout
-    while conversation.question is None:
+    while (question := conversation.question) is None or not any(
+        entry.kind == "question" for entry in conversation.entries
+    ):
         assert monotonic() < deadline, "the agent never asked"
         sleep(0.02)
-    return conversation.question.id
+    return question.id
 
 
 def test_the_agent_asks_and_waits_for_the_answer(

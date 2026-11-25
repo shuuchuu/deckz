@@ -13,9 +13,8 @@ real GPU pass from studioz, see "Then, with the colleague" in `studioz.md`) is n
 - One block per session: read this file's "State", do the block it names, add its entry
   under "Log", rewrite "State", commit.
 - Work in this worktree (`../deckz-fin`, branch `finir-studioz`), after `git rebase
-  main`. When a block is done: `uv run doit check test`, commit (the hook runs the same,
-  its timing tests fail about one run in three until K3: retry the commit, never
-  bypass it), `ListAgents` to tell the slides sessions of a change of behavior, then
+  main`. When a block is done: `uv run doit check test`, commit (the hook runs the same;
+  never bypass it), `ListAgents` to tell the slides sessions of a change of behavior, then
   `git -C /home/mog/repos/shuuchuu/deckz merge --ff-only finir-studioz`. Never push.
 - Try a change of `deckz` on a slides workspace made for the trial, removed after it,
   as `studioz.md`, "Developing and trying a change", says. Never click a publishing
@@ -64,8 +63,8 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2.
-- **Next:** K3. No answer from the user is needed for K3 and K4.
+- **Done:** K1, K2, K3.
+- **Next:** K4. No answer from the user is needed for it.
 - **Questions:** none.
 - **Answers:** none.
 
@@ -111,3 +110,34 @@ on, in state S with its 300 MB). `kill_tree` is unchanged.
 
 The whole suite, run there as CI does (serial `pytest`): 1435 passed, 1 skipped. Not
 seen: CI itself, until the push.
+
+### K3, the timing tests (2026-11-25)
+
+None was a fixed sleep to wait out; two of the causes were bugs. Reproduced by running
+each test 40 to 60 times, 10 to 14 at once:
+
+- **A Ctrl-C could be lost** (both Ctrl-C tests, about one run in 100 to 20 under load;
+  the hung build's stacks showed it). `build_deck` waited for its compilations with no
+  timeout: a SIGINT that comes as the main thread enters such a wait isn't seen before
+  its end, so the build went on until a second Ctrl-C. It now wakes every half second
+  (`_interruptible_result`). The unit test raises the signal from the compilation's
+  thread, which never wakes the main one: the former code fails it every time. The CLI
+  test also read `/proc` of a worker that exits (`ProcessLookupError`).
+- **"Arrêter" clicked while Claude Code starts did nothing** (a fourth test,
+  `test_one_turn_at_a_time_and_stop`, found by the ten runs): the turn then ran. It's now
+  stopped before its message is sent, and the panel says so; the note it carried
+  goes with the next message. New test, failing on the former code.
+- `test_the_agent_asks_and_waits_for_the_answer` read the transcript before the
+  question's entry was in it: the test now waits for it.
+
+Measured: the CLI test 480 times under load, no failure (5 in 400 before, one of them
+the `/proc` read); the whole suite ten times (load average about 25, four minutes a run),
+nine clean, the tenth being the fourth test above, fixed after: its two tests then 40
+times, no failure, and the whole suite once more (1436 passed, 1 skipped).
+
+Tried on a slides workspace: the Fortinet deck interrupted during its compilation (130
+in 0.6 and 0.8 s, no worker left), `decks/orsys/iyt` interrupted earlier then built
+whole; in studioz, a message then "Arrêter" at once, no turn run and nothing spent.
+
+**Left:** the figures (`typst_figures_builder`) and manim renders still wait for what
+runs before a Ctrl-C ends them, as before.

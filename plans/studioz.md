@@ -118,11 +118,8 @@ Found along the way, not done (each increment's "Left" has the rest):
   editor on the line; put back, the problem went within 28 s. Found on the way:
   `deckz status` keeps 15 check problems, in check order, so 123 old `lab-format`
   ones hid the new one; the problems naming a file of your changes now come first.
-- `tests/test_deck_builder.py::test_interrupt_does_not_wait_for_running_compilations`
-  failed once in about 20 full runs, under load: a timing test (a 0.5 s sleep),
-  not looked into yet. (`test_labs_gpu.py::test_queue_kills_what_a_run_leaves_running`
-  failed the same way: it checked a process gone right after `kill -9`, which
-  returns before the process exits; it now waits.)
+- ~~The Ctrl-C timing tests fail under load.~~ Done 2026-11-25 (`finir-studioz.md`,
+  K3): a Ctrl-C could be lost.
 - deckz's messages are in English in a French UI; the lab checks read every notebook
   again each (6 of `deckz status`'s 10 s on slides).
 - ~~The Commit dialog's draft is lost when the page changes.~~ Done 2026-10-18: the
@@ -176,12 +173,9 @@ workspace made for the trial (headless Chromium through the Playwright in deckz'
 written in this plan with what was measured and what's left, the resume section above
 and `studioz/CLAUDE.md` updated, committed in the worktree, `ListAgents` checked for
 slides sessions (tell them only of a change in what deckz does), `../deckz`
-fast-forwarded, and the worktree and the workspace removed. The user pushes. The
-pre-commit hook's two Ctrl-C timing tests fail about one run in three: retry the
-commit ("Also left" has their fix).
+fast-forwarded, and the worktree and the workspace removed. The user pushes.
 
-Increments 1 to 4 are done (their entries under phase 7); next is its "Also left",
-the flaky timing tests first (one failed again during increment 4, in a full run).
+Increments 1 to 4 are done (their entries under phase 7); next is its "Also left".
 Logging in on a scratch
 `CLAUDE_CONFIG_DIR` (empty) never touches the person's own login; a model that
 doesn't exist (`studioz --model claude-nonexistent-9`) and a bogus session id in a
@@ -2006,11 +2000,8 @@ the first one first, since it stops a newcomer before anything else works.
 
 **Also left** (from the review of what's open, 2026-10-21; not the colleague's
 notes), most useful first:
-- `studioz/tests/test_agent.py::test_the_agent_asks_and_waits_for_the_answer` failed
-  once under `-n auto` (2026-10-22), then passed six runs: another timing test.
-- deckz's Ctrl-C timing tests (`test_interrupt_does_not_wait_for_running_compilations`,
-  `test_ctrl_c_stops_the_build_at_once`) fail in the pre-commit hook about one run in
-  three: make them wait on the event, not a fixed sleep.
+- ~~The timing tests (the agent's question, deckz's two Ctrl-C ones).~~ Done
+  2026-11-25 (`finir-studioz.md`, K3).
 - A warning before a workflow (a QA, the translation backlog) when the five-hour
   window is nearly full; a limit pause that survives a studioz restart; an ordinary
   failing command (`grep` finding nothing) shown as "Refusé ou en échec".

@@ -5,9 +5,8 @@ No pandoc or Typst needed: the fakes only record calls and write files.
 
 import gc
 from pathlib import Path, PurePath
-from signal import SIGINT, pthread_kill
-from threading import Event, get_ident
-from time import sleep
+from signal import SIGINT, raise_signal
+from threading import Event, Thread, current_thread
 from typing import Any
 
 from jinja2 import TemplateSyntaxError
@@ -564,18 +563,21 @@ def test_interrupt_does_not_wait_for_running_compilations(
 ) -> None:
     repo = _repo(tmp_path)
     compiled: list[Path] = []
-    main_thread = get_ident()
+    threads: list[Thread] = []
     release = Event()
     finished = Event()
 
     def ctrl_c_during_compilation(file: Path) -> CompileResult:
-        # Ctrl-C reaches the main thread while this compilation still runs,
-        # the part's PDF still queued behind it. Only once: should the queued
-        # one run, it must fail the test, not interrupt the whole session.
+        # Ctrl-C while this compilation still runs, the part's PDF still queued
+        # behind it. Raised in this thread, it interrupts no wait of the main
+        # one, as a signal that reaches the main thread just before its wait
+        # blocks. Only once: should the queued one run, it must fail the test,
+        # not interrupt the whole session.
         if not compiled:
-            pthread_kill(main_thread, SIGINT)
+            raise_signal(SIGINT)
         compiled.append(file)
-        release.wait(timeout=10)
+        threads.append(current_thread())
+        release.wait(timeout=30)
         finished.set()
         return CompileResult(ok=True)
 
@@ -598,5 +600,8 @@ def test_interrupt_does_not_wait_for_running_compilations(
     # stops, and without starting the queued one.
     assert not finished.is_set()
     release.set()
-    sleep(0.5)
+    # The pool's thread ends once nothing is left in its queue.
+    for thread in threads:
+        thread.join(timeout=30)
+        assert not thread.is_alive()
     assert len(compiled) == 1

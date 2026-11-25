@@ -344,14 +344,14 @@ def test_logs_go_to_stderr(working_dir: Path, tmp_path: Path) -> None:
 
 def _spawned_children(pid: int) -> list[int]:
     # Every thread's children: deckz spawns its workers from pool threads.
-    children = [
-        int(child)
-        for task in Path(f"/proc/{pid}/task").iterdir()
-        for child in (task / "children").read_text().split()
-    ]
+    children = []
+    for task in Path(f"/proc/{pid}/task").iterdir():
+        with suppress(OSError):  # A thread already gone.
+            children += map(int, (task / "children").read_text().split())
     spawned = []
     for child in children:
-        with suppress(FileNotFoundError):  # Already gone.
+        # Already gone: a missing file, or a read failing with ESRCH.
+        with suppress(FileNotFoundError, ProcessLookupError):
             if b"spawn_main" in Path(f"/proc/{child}/cmdline").read_bytes():
                 spawned.append(child)
     return spawned
@@ -373,14 +373,14 @@ def test_ctrl_c_stops_the_build_at_once(working_dir: Path, tmp_path: Path) -> No
         start_new_session=True,
     )
     try:
-        deadline = time() + 20
+        deadline = time() + 60
         while not (workers := _spawned_children(process.pid)):
             assert process.poll() is None, "deckz exited before compiling"
             assert time() < deadline, "no Typst worker started"
             sleep(0.05)
 
         killpg(process.pid, SIGINT)
-        _, stderr = process.communicate(timeout=20)
+        _, stderr = process.communicate(timeout=60)
     finally:
         # Whatever happened, never leave the slow build running.
         with suppress(ProcessLookupError):

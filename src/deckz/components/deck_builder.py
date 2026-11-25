@@ -6,7 +6,7 @@ from collections.abc import (
     Sequence,
     Set,
 )
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
@@ -46,6 +46,26 @@ from .protocols import (
 )
 
 _logger = getLogger(__name__)
+
+
+# How long a Ctrl-C may go unnoticed, see `_interruptible_result`.
+_INTERRUPT_POLL_SECONDS = 0.5
+
+
+def _interruptible_result[T](future: Future[T]) -> T:
+    """`future.result()`, which a Ctrl-C always interrupts.
+
+    Python raises `KeyboardInterrupt` in the main thread only once it runs \
+    again. A signal interrupts the wait it's blocked in, but one that comes \
+    just before the wait blocks (or that another thread receives) doesn't: \
+    without a timeout, the build would then go on to its end.
+
+    Returns:
+        The future's result.
+    """
+    while not future.done():
+        wait([future], timeout=_INTERRUPT_POLL_SECONDS)
+    return future.result()
 
 
 class Format(Enum):
@@ -308,12 +328,12 @@ class DeckBuilder(DeckBuilderProtocol):
         pool = ThreadPoolExecutor(min(cpu_count(), len(items)))
         try:
             with self._progress.track("Compiling…", len(items)) as advance:
-                for item_name, result in zip(
-                    items,
-                    pool.map(self._build_item_pair, items.items()),
-                    strict=True,
-                ):
-                    results.append((item_name, result))
+                futures = {
+                    name: pool.submit(self._build_item, name, item)
+                    for name, item in items.items()
+                }
+                for item_name, future in futures.items():
+                    results.append((item_name, _interruptible_result(future)))
                     advance()
         except BaseException:
             # E.g. Ctrl-C: let it reach the CLI at once, which kills the
@@ -337,9 +357,6 @@ class DeckBuilder(DeckBuilderProtocol):
             self._renderer.fingerprint(),
             self._variables,
         )
-
-    def _build_item_pair(self, pair: tuple[str, CompileItem]) -> CompileResult:
-        return self._build_item(*pair)
 
     def _name_compile_item(
         self, compile_type: CompileType, name: PartName | None = None

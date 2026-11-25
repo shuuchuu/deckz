@@ -1285,8 +1285,7 @@ class Conversation:
         self._api_failed = False
         self._stderr.clear()
         note, self._note = self._note, None
-        told = f"{note}\n\n{prompt}" if note else prompt
-        self._task = asyncio.create_task(self._turn(told))
+        self._task = asyncio.create_task(self._turn(prompt, note))
 
     async def resume_if_due(self) -> None:
         """Resume a conversation a limit paused, once the limit reset."""
@@ -1296,15 +1295,13 @@ class Conversation:
         await self._add(Entry("notice", "Reprise après la limite d'utilisation"))
         self._start(RESUME)
 
-    async def _turn(self, prompt: str) -> None:
+    async def _turn(self, prompt: str, note: str | None) -> None:
         index = self._directory / "index"
         before = await asyncio.to_thread(checkpoints.snapshot, self.workspace, index)
         checked = False
         deferred: DeferredToolUse | None = None
         try:
-            client = await self._connected()
-            await client.query(prompt)
-            async for message in client.receive_response():
+            async for message in self._replies(prompt, note):
                 if isinstance(message, AssistantMessage):
                     self._called(message)
                 if isinstance(message, RateLimitEvent):
@@ -1342,6 +1339,25 @@ class Conversation:
             self.running = False
             await self._pause_if_limited()
             await self._notify()
+
+    async def _replies(self, prompt: str, note: str | None) -> AsyncIterator[Any]:
+        """Ask the agent, and yield what it answers.
+
+        Nothing, unasked, when the person stopped the turn while Claude Code
+        was starting: there was no turn to interrupt yet.
+
+        Yields:
+            The SDK's messages, to the end of the turn.
+        """
+        client = await self._connected()
+        if self._stopped:
+            self._note = self._note or note
+            stopped = "Arrêté avant de commencer : l'agent n'a pas reçu le message"
+            await self._add(Entry("end", stopped))
+            return
+        await client.query(f"{note}\n\n{prompt}" if note else prompt)
+        async for message in client.receive_response():
+            yield message
 
     async def _connected(self) -> Client:
         """Start Claude Code if needed, and put it on the turn's model.
@@ -1628,10 +1644,12 @@ class Conversation:
             self.paused_until = None
             await self._add(Entry("notice", "Reprise annulée"))
             return
-        if self.running and self._client is not None:
+        if self.running:
+            # A turn still starting sees it before its query (`_replies`).
             self._stopped = True
             self._drop_question()
-            await self._client.interrupt()
+            if self._client is not None:
+                await self._client.interrupt()
 
     async def reset(self) -> None:
         """Start afresh: a new conversation, the old one's transcript dropped."""
