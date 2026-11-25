@@ -313,7 +313,9 @@ def test_a_pass_job_is_stopped_from_the_dialog(
     assert "--short" in job.steps[0]
     assert "--no-write-outputs" in job.steps[0]
     assert job.link is None
-    _wait(lambda: job.state is JobState.RUNNING)
+    # Begun: Python may swallow the interrupt of a stop during its imports (one
+    # raised in importlib's own callbacks).
+    _wait(lambda: any(line.startswith("pass ") for line in job.log))
 
     page = client.get(f"{BASE}/taches/{job.id}").text
 
