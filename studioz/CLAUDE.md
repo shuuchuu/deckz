@@ -178,7 +178,8 @@ before sending that a message would start a new one (`agent.js`'s `upcoming` fol
 celle-ci" keeps it for that file (`Conversation.stay`); taking one back keeps it for the
 file of the one set aside in its place. On a deck's page, `deck.js` puts the slide in view (its frame from
 `/cadres`; none on a frameless page nor in the before/after view) in `body`'s
-`data-slide`, the panel shows it above the message box and posts it: the agent is
+`data-slide`, the panel shows it above the message box and posts it, unless the person
+drops it from their message ("Retirer"): the agent is
 told it in a line before the message (`agent.Slide`), the transcript shows it under
 the person's words, and its file is the message's `about` when the last message
 written on a deck's page had another file's slide (`slide`, kept with the

@@ -1050,7 +1050,9 @@ def test_no_slide_from_what_a_page_posts(raw: str) -> None:
 
 
 def test_the_panel_shows_the_slide_in_view(agent_client: TestClient) -> None:
-    assert 'id="agent-slide" hidden' in agent_client.get("/espaces/demo").text
+    page = agent_client.get("/espaces/demo").text
+    assert 'id="agent-slide" hidden' in page
+    assert "data-agent-slide-toggle" in page  # It can be dropped from a message.
 
 
 def test_a_short_conversation_follows_the_file(

@@ -1,6 +1,7 @@
 // The agent panel (`_agent.html`): the conversation, followed through
 // server-sent events (`/agent/evenements`), and the message box.
 import { showAgent } from "/static/layout.js";
+import { plainTitle } from "/static/titles.js";
 
 const panel = document.getElementById("agent");
 
@@ -26,6 +27,11 @@ if (panel) {
   const about = document.getElementById("agent-about");
   // The slide in view on a deck's page (`deck.js`), which the message names.
   const slide = document.getElementById("agent-slide");
+  const slideName = slide.querySelector("[data-agent-slide-name]");
+  const slideToggle = slide.querySelector("[data-agent-slide-toggle]");
+  // Dropped by the person: until their message is sent, or they attach it again.
+  let slideDropped = false;
+  const attachedSlide = () => (slideDropped ? "" : document.body.dataset.slide ?? "");
   // Said before sending: the message would start a new conversation.
   const afreshLine = document.getElementById("agent-afresh");
   const afreshFile = afreshLine.querySelector("[data-agent-afresh-file]");
@@ -146,10 +152,12 @@ if (panel) {
     const body = new FormData();
     body.set("message", text);
     body.set("about", about.value);
-    body.set("slide", document.body.dataset.slide ?? "");
+    body.set("slide", attachedSlide());
     if (await post("message", body)) {
       message.value = "";
       about.value = "";
+      slideDropped = false;
+      showSlide();
       showAfresh();
       log.scrollTop = log.scrollHeight;
     } else {
@@ -180,7 +188,8 @@ if (panel) {
   // start one: `Conversation.target` and `afresh_for`'s rule, which decides.
   function upcoming() {
     if (!afresh.from || !message.value.trim()) return null;
-    const shown = document.body.dataset.slide ? JSON.parse(document.body.dataset.slide) : null;
+    const attached = attachedSlide();
+    const shown = attached ? JSON.parse(attached) : null;
     const target = about.value || (shown?.file && shown.file !== afresh.seen ? shown.file : null);
     if (!target || target === afresh.about || afresh.stays.includes(target)) return null;
     return target;
@@ -290,11 +299,22 @@ if (panel) {
     const shown = document.body.dataset.slide ? JSON.parse(document.body.dataset.slide) : null;
     slide.hidden = !shown;
     if (!shown) return;
-    slide.textContent = `p. ${shown.page} · ${shown.title}`;
-    slide.title = shown.file
+    slide.classList.toggle("dropped", slideDropped);
+    slideName.textContent = `p. ${shown.page} · ${plainTitle(shown)}`;
+    slideName.title = slideDropped ? "Ce message ne dira pas à l'agent quel cadre vous regardez"
+      : shown.file
       ? `L'agent saura que vous regardez ce cadre : ${shown.file}, ligne ${shown.line}`
       : "L'agent saura que vous regardez ce cadre (sa source est introuvable)";
+    slideToggle.textContent = slideDropped ? "Joindre" : "Retirer";
+    slideToggle.title = slideDropped ? "Dire à l'agent quel cadre vous regardez"
+      : "Écrire ce message sans dire à l'agent quel cadre vous regardez";
   }
+  slideToggle.addEventListener("click", () => {
+    slideDropped = !slideDropped;
+    showSlide();
+    showAfresh();
+    message.focus();
+  });
   document.body.addEventListener("slide-in-view", showSlide);
   showSlide();
 
