@@ -1,3 +1,4 @@
+{% set refused = job | price_refusal %}
 <section class="job" id="job-{{ job.id }}" data-state="{{ job.state.name | lower }}"
          {% if not job.finished %}hx-get="/espaces/{{ workspace.name }}/taches/{{ job.id }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
   <header>
@@ -22,7 +23,7 @@
     {% elif job.rerun %}
     <button type="button" class="secondary" hx-post="/espaces/{{ workspace.name }}/taches/{{ job.id }}/relancer"
             hx-target="#jobs" hx-swap="outerHTML">Relancer</button>
-    {% elif job.form and (job.state.name != "DONE" or job.lane == "gpu") %}
+    {% elif job.form and not refused and (job.state.name != "DONE" or job.lane == "gpu") %}
     <button type="button" class="secondary" data-dialog="#action-dialog" data-url="{{ job.form }}">Relancer…</button>
     {% endif %}
   </header>
@@ -35,7 +36,11 @@
     <button type="button" class="secondary" hx-post="/espaces/{{ workspace.name }}/taches/{{ job.id }}/forcer"
             hx-target="#job-{{ job.id }}" hx-swap="outerHTML">Lancer quand même</button></p>
   {% endif %}
-  {% if job.finished and job.link %}
+  {% if refused %}
+  <p class="job-refused">{{ job | failure }}
+    <button type="button" class="secondary" data-dialog="#action-dialog" data-url="{{ job.form }}&amp;accepte={{ '%.3f' | format(refused.accepted) }}">Accepter le nouveau prix…</button></p>
+  {% endif %}
+  {% if job.finished and job.link and not refused %}
   <p><a href="{{ job.link[1] }}">{{ job.link[0] }}</a></p>
   {% endif %}
   {% if open %}

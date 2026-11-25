@@ -122,7 +122,10 @@ notebooks ticked in the TP view) opens a modal from the workspace's `deckz labs 
 pass --dry-run --json` (the GPU, its price, the estimate, the ceiling), its button
 naming the cost and the focus on Annuler (Enter in a field only estimates again);
 the pass is a job of its own lane (`Job.lane`: it doesn't hold the builds back),
-every option spelled out, given 300 s to destroy its machine when stopped before
+every option spelled out, the price shown as its `--max-price` (a price risen since
+fails the job: `gpu.refusal` reads both prices from deckz's message, and "Accepter le
+nouveau prix…" reopens the modal with the pass's choices), given 300 s to destroy its
+machine when stopped before
 being killed. The status bar shows each machine billing from `deckz labs gpu status
 --plain --offline` (run again only when a machine's `state.json` changes), so a
 machine a crash left rented shows too; "Arrêter la machine" stops the pass running

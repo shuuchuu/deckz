@@ -770,4 +770,5 @@ body:not(.agent-folded) .toasts { --beside: calc(min(var(--agent-width), 45vw) +
 .memory-detail th:last-child, .memory-detail td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .statusbar .memory-badge[data-state="short"] { background: #8a4b08; color: #fff; font-weight: 700; }
 .job-held { margin: 0.3rem 0; color: var(--muted); }
-.job-held button { margin-left: 0.4rem; }
+.job-held button, .job-refused button { margin-left: 0.4rem; }
+.job-refused { margin: 0.3rem 0; color: var(--danger); }

@@ -1699,9 +1699,9 @@ The main commands:
   without it act on every one. Each machine's state and files live in
   `.run/gpu/<name>/` (`paths.labs_gpu_dir`). Then `deckz labs outputs`
   writes a demo's outputs back.
-- `deckz labs gpu pass NOTEBOOKS... [--short] [--max-hours] [--write-outputs]
-  [--dry-run [--json]] [--gpu GPU...]`: all of the above in one command, which
-  always destroys its machine: once the runs are done, when one fails, past
+- `deckz labs gpu pass NOTEBOOKS... [--short] [--max-hours] [--max-price]
+  [--write-outputs] [--dry-run [--json]] [--gpu GPU...]`: all of the above in
+  one command, which always destroys its machine: once the runs are done, when one fails, past
   `--max-hours` from the rental (default 4), and on Ctrl-C, SIGTERM or
   SIGHUP, whenever it comes (one arriving while it rents waits until the
   machine is recorded, and only the first one stops the pass: `timeout 60
@@ -1717,6 +1717,14 @@ The main commands:
   and what Vast.ai answered). `--gpu RTX_A4000 RTX_3090` (or `--gpu RTX_A4000
   --gpu RTX_3090`) names the GPUs to rent instead of `labs.gpu.gpus`, in order
   of preference; notebook paths written right after them are told apart.
+  `--max-price` (dollars per hour, no limit by default) refuses to rent when the
+  offer it would rent costs more, naming its price: the offer `--dry-run` showed
+  may be taken by then, and the next one, or the next GPU's, dearer. It holds for
+  every offer tried, the machine replacing one that failed to boot included,
+  compares prices to the tenth of a cent `--dry-run` prints, and only refuses: it
+  never has another GPU rented than without it. With it, `--dry-run` says whether
+  the pass would be refused (`max_price` and `over_max_price` in its JSON), and
+  still exits 0.
   `--write-outputs` (off by default: it
   overwrites) writes each demo's outputs back when its full run exited 0
   with no cell raising (but those tagged `raises-exception`) and no shell

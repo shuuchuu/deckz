@@ -43,6 +43,7 @@
     <input type="hidden" name="plafond_auto" value="{{ '%g' | format(auto_ceiling) }}">
     <span class="hint">Passé ce délai depuis la location, deckz arrête tout et détruit la machine.</span>
   </label>
+  {% if accepted %}<input type="hidden" name="accepte" value="{{ '%.3f' | format(accepted) }}">{% endif %}
   <section class="gpu-offer" aria-live="polite">
     <p class="hint" id="gpu-estimating">Estimation en cours…</p>
     {% if busy %}
@@ -56,10 +57,12 @@
     {% else %}
     {% set estimate = plan.cost(plan.estimated_hours) %}
     <dl>
-      <dt>Machine</dt><dd>{{ plan.gpu }}, {{ plan.price | dollars }}/h{% if plan.location %} <span class="hint">({{ plan.location }})</span>{% endif %} <span class="hint">: l'offre la moins chère maintenant</span></dd>
+      <dt>Machine</dt><dd>{{ plan.gpu }}, {{ plan.price | hourly }}{% if plan.location %} <span class="hint">({{ plan.location }})</span>{% endif %} <span class="hint">: l'offre la moins chère maintenant{% if accepted %} (vous aviez accepté {{ accepted | hourly }}){% endif %}</span>
+        <input type="hidden" name="prix" value="{{ '%.3f' | format(plan.price) }}"></dd>
       <dt>Durée estimée</dt><dd>{% if plan.estimated_hours is none %}inconnue : un notebook n'a jamais été exécuté ainsi{% else %}{{ plan.estimated_hours | hours }}, soit ≈ {{ estimate | dollars }} <span class="hint">({{ plan.setup_minutes }} min de location et de démarrage comprises)</span>{% endif %}</dd>
-      <dt>Au plus</dt><dd>{{ plan.cost(ceiling) | dollars }} <span class="hint">({{ ceiling | hours }} au prix actuel)</span></dd>
+      <dt>Au plus</dt><dd>{{ plan.cost(ceiling) | dollars }} <span class="hint">({{ ceiling | hours }} à ce prix)</span></dd>
     </dl>
+    <p class="hint">Louer accepte ce prix : s'il a monté d'ici la location, deckz refuse de louer, et vous pourrez accepter le nouveau.</p>
     {% endif %}
   </section>
   {% endif %}

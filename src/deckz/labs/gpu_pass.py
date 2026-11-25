@@ -17,6 +17,10 @@ A network cut doesn't end a pass: the queue goes on on the machine, so the pass
 keeps polling through it (`_MAX_OUTAGE_SECONDS`), the ceiling still holding,
 and `GpuRun.down` retries the destruction.
 
+The price of a rental is the offer's when it's rented: the one estimated may be
+taken meanwhile, and the next one dearer. `max_price` (off by default) refuses the
+rental then, where the offers are picked (`GpuRun.up`), so for every offer tried.
+
 Two passes can't share a machine name: the second one is refused while the
 first runs (a lock in the machine's directory, `pass.lock`).
 
@@ -101,6 +105,13 @@ class PassPlan:
     """What would be rented now, None if nothing is on offer."""
     runs: tuple[PlannedRun, ...]
     max_hours: float
+    max_price: float | None = None
+    """Dollars per hour, None without a limit."""
+
+    @property
+    def over_max_price(self) -> bool:
+        """Whether a pass would refuse the offer, for its price."""
+        return self.offer is not None and self.offer.costs_more_than(self.max_price)
 
     @property
     def estimated_hours(self) -> float | None:
@@ -137,6 +148,8 @@ class PassPlan:
             "gpu": offer.gpu if offer else None,
             "price_per_hour": offer.price if offer else None,
             "location": offer.location if offer else None,
+            "max_price": self.max_price,
+            "over_max_price": self.over_max_price,
             "max_hours": self.max_hours,
             "ceiling_cost": self.ceiling_cost,
             "setup_minutes": SETUP_MINUTES,
@@ -236,14 +249,20 @@ def check(
     *,
     short: bool,
     write_outputs: bool,
+    max_price: float | None = None,
 ) -> None:
     """Refuse, before renting anything, what the pass would fail on.
 
     Raises:
         GpuRunError: If the machine is already rented (the pass would destroy \
             it), a notebook is missing, outputs are asked of a short run or \
-            of a hands-on notebook, or a notebook can't be queued as asked.
+            of a hands-on notebook, a notebook can't be queued as asked, or \
+            `max_price` is no price (one too low for the offers is refused at \
+            the rental, since they change).
     """
+    if max_price is not None and not max_price > 0:
+        msg = f"--max-price {max_price:g}: give dollars per hour, above 0"
+        raise GpuRunError(msg)
     if gpu_run.state() is not None:
         msg = (
             f"machine {gpu_run.machine} is already rented, and a pass destroys its"
@@ -281,6 +300,7 @@ def plan(
     *,
     short: bool,
     max_hours: float,
+    max_price: float | None = None,
     gpus: Sequence[str] = (),
 ) -> PassPlan:
     """What a pass would rent now, and how long its notebooks last took.
@@ -294,7 +314,7 @@ def plan(
         name = gpu_run.queued_name(notebook, short=short)
         runs.append(PlannedRun(notebook, name, known.get(name)))
     offer = gpu_run.cheapest(gpus)
-    return PassPlan(gpu_run.machine, offer, tuple(runs), max_hours)
+    return PassPlan(gpu_run.machine, offer, tuple(runs), max_hours, max_price)
 
 
 @contextmanager
@@ -366,6 +386,7 @@ def run(
     *,
     short: bool = False,
     max_hours: float,
+    max_price: float | None = None,
     write_outputs: bool = False,
     gpus: Sequence[str] = (),
     interval: float = 60,
@@ -382,6 +403,8 @@ def run(
         short: Run them short (`SHORT_RUN = True`).
         max_hours: The ceiling: past it, from the rental on, the machine is \
             destroyed, whatever still runs.
+        max_price: Dollars per hour no machine is rented above: an offer \
+            costing more than this when renting fails the pass.
         write_outputs: Write each run's outputs back into its notebook, \
             when it didn't fail (`PassResult.failed`: a cell raising fails
             it too; `deckz labs outputs`), once the machine is gone.
@@ -402,11 +425,17 @@ def run(
     names: dict[str, Path] = {}
     failure = None
     with _machine_lock(gpu_run), _stopped_once():
-        check(gpu_run, notebooks, short=short, write_outputs=write_outputs)
+        check(
+            gpu_run,
+            notebooks,
+            short=short,
+            write_outputs=write_outputs,
+            max_price=max_price,
+        )
         deadline = clock() + max_hours * 3600
         try:
             _logger.info("Renting a machine, destroyed after %g h at most", max_hours)
-            _logger.info("Machine up: %s", gpu_run.up(gpus))
+            _logger.info("Machine up: %s", gpu_run.up(gpus, max_price))
             queued, held = gpu_run.queue(notebooks, short=short)
             names = {
                 gpu_run.queued_name(notebook, short=short): notebook

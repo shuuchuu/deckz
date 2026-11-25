@@ -56,7 +56,12 @@ from shutil import which
 from types import FrameType
 from typing import TYPE_CHECKING, Any, Protocol
 
-from ..exceptions import GpuRunError, LabRunNeedsError, MissingExtraError
+from ..exceptions import (
+    GpuPriceError,
+    GpuRunError,
+    LabRunNeedsError,
+    MissingExtraError,
+)
 from .execution import SHELL_GUARD
 from .needs import RunNeeds, fill, redact, run_hook, run_needs, unknown_hook
 
@@ -332,6 +337,17 @@ class Offer:
     """Dollars per hour."""
     location: str
 
+    def costs_more_than(self, max_price: float | None) -> bool:
+        """Whether its price, as deckz prints it, is over a limit.
+
+        Both are rounded to the tenth of a cent deckz prints (`$0.134/h`), so
+        that a limit set from a printed price never refuses that very offer.
+
+        Returns:
+            Whether it is; never without a limit.
+        """
+        return max_price is not None and round(self.price, 3) > round(max_price, 3)
+
 
 @dataclass(frozen=True)
 class InstanceInfo:
@@ -444,12 +460,19 @@ class GpuBackend(Protocol):
         """The offer `rent` would rent now, or None if there's none."""
         ...
 
-    def rent(self, gpus: Sequence[str], avoid: Collection[int]) -> GpuState:
+    def rent(
+        self,
+        gpus: Sequence[str],
+        avoid: Collection[int],
+        max_price: float | None = None,
+    ) -> GpuState:
         """Rent the cheapest offer of the first of `gpus` on offer.
 
         Args:
             gpus: GPU names, in order of preference.
             avoid: Machines never to rent.
+            max_price: Dollars per hour: an offer it would rent that costs more \
+                fails the rental (`GpuPriceError`).
         """
         ...
 
@@ -546,16 +569,26 @@ class VastBackend:
                 return found[0]
         return None
 
-    def rent(self, gpus: Sequence[str], avoid: Collection[int]) -> GpuState:
+    def rent(
+        self,
+        gpus: Sequence[str],
+        avoid: Collection[int],
+        max_price: float | None = None,
+    ) -> GpuState:
         """Rent the cheapest offer of the first of `gpus` on offer.
 
         Tries the `RENT_TRIES` cheapest offers of each GPU in turn: an offer
         can be taken by someone else between the search and the rental.
 
+        `max_price` holds for each offer tried, the first one or the next ones.
+        It only refuses: it never has another GPU rented than without it, so a
+        dearer offer of a GPU doesn't send it to the next GPU of the list.
+
         Returns:
             The rented machine.
 
         Raises:
+            GpuPriceError: If the offer it would rent costs more than `max_price`.
             GpuRunError: If no offer could be rented, with why for each GPU.
         """
         reasons = []
@@ -566,6 +599,8 @@ class VastBackend:
                 continue
             refused = []
             for offer in found[:RENT_TRIES]:
+                if offer.costs_more_than(max_price):
+                    raise GpuPriceError(_too_dear(offer, max_price))
                 _logger.info(
                     "Renting offer %s: %s, $%.3f/h, %s",
                     offer.id,
@@ -652,6 +687,15 @@ class VastBackend:
             "-y",
             timeout=_VASTAI_TIMEOUT_SECONDS,
         )
+
+
+def _too_dear(offer: Offer, max_price: float | None) -> str:
+    # studioz reads both prices from this message (`studioz.gpu.refusal`).
+    return (
+        f"the {offer.gpu} to rent costs ${offer.price:.3f}/h now, more than"
+        f" --max-price ${max_price or 0:.3f}/h: not rented. Pass --max-price"
+        f" {offer.price:.3f} to accept that price, or try again later"
+    )
 
 
 def _refusal(created: dict[str, Any], proc: subprocess.CompletedProcess[str]) -> str:
@@ -809,7 +853,7 @@ class GpuRun:
 
     # -- the pass -------------------------------------------------------------
 
-    def up(self, gpus: Sequence[str] = ()) -> str:
+    def up(self, gpus: Sequence[str] = (), max_price: float | None = None) -> str:
         """Rent a machine, wait for it to boot and accept SSH, and check it.
 
         A machine that doesn't boot within `labs.gpu.boot_minutes` (its
@@ -818,6 +862,11 @@ class GpuRun:
         a machine and recording it in `state.json` can't be interrupted
         (`uninterrupted`), nor can destroying it: stopped at any moment, `up`
         leaves a machine that `down` destroys.
+
+        Args:
+            gpus: GPUs to rent instead of `labs.gpu.gpus`.
+            max_price: Dollars per hour no machine is rented above, the one
+                replacing a machine that failed to boot included.
 
         Returns:
             The machine's GPU line (`nvidia-smi -L`).
@@ -830,7 +879,7 @@ class GpuRun:
             if state is None or self._backend.info(state.id) is None:
                 with uninterrupted():
                     state = self._backend.rent(
-                        tuple(gpus) or self._gpu.gpus, self._avoided()
+                        tuple(gpus) or self._gpu.gpus, self._avoided(), max_price
                     )
                     state.rented_at = (
                         datetime.now().astimezone().isoformat(timespec="seconds")

@@ -29,7 +29,7 @@ from deckz.configuring.settings import (
     LabsRunSettings,
     LabsSettings,
 )
-from deckz.exceptions import GpuRunError, MissingExtraError
+from deckz.exceptions import GpuPriceError, GpuRunError, MissingExtraError
 from deckz.labs import gpu_pass
 from deckz.labs.gpu import (
     IDLE_CPUS,
@@ -484,6 +484,123 @@ def test_rent_tries_the_next_offers_before_the_next_gpu(repo: Path) -> None:
     created = [call[3] for call in runner.commands("vastai") if call[1] == "create"]
     assert created == ["1", "2", "3", "4"]
     assert state.id == 100
+
+
+def _priced(*prices: float, gpu: str = "Tesla T4", first: int = 1) -> tuple[str, str]:
+    offers = [
+        _OFFER | {"id": i, "gpu_name": gpu, "machine_id": i, "dph_total": price}
+        for i, price in enumerate(prices, first)
+    ]
+    return json.dumps(offers), ""
+
+
+def _created(runner: FakeRunner) -> list[str]:
+    return [call[3] for call in runner.commands("vastai") if call[1] == "create"]
+
+
+_GONE = (json.dumps({"success": False, "msg": "gone"}), "")
+
+
+def test_rent_refuses_an_offer_over_the_price(repo: Path) -> None:
+    runner = ScriptedRunner({"Tesla_T4": _priced(0.191)})
+    backend = VastBackend(_settings(repo), runner)
+
+    with raises(GpuPriceError) as error:
+        backend.rent(("Tesla_T4",), avoid=[], max_price=0.134)
+
+    assert "Tesla T4 to rent costs $0.191/h now" in str(error.value)
+    assert "more than --max-price $0.134/h: not rented" in str(error.value)
+    assert "Pass --max-price 0.191" in str(error.value)
+    assert _created(runner) == []
+    # Without a limit, nothing changes.
+    assert backend.rent(("Tesla_T4",), avoid=[]).price == approx(0.191)
+
+
+def test_rent_holds_the_price_when_the_offer_was_taken(repo: Path) -> None:
+    # The next offer, dearer; then the next GPU's.
+    for searches in (
+        {"Tesla_T4": _priced(0.134, 0.134, 0.191)},
+        {
+            "Tesla_T4": _priced(0.134, 0.134),
+            "RTX_3090": _priced(0.191, gpu="RTX 3090", first=3),
+        },
+        {
+            "Tesla_T4": ("[]", ""),
+            "RTX_A4000": _priced(0.134, 0.134),
+            "RTX_3090": _priced(0.191, gpu="RTX 3090", first=3),
+        },
+    ):
+        runner = ScriptedRunner(searches, creates=[_GONE, _GONE])
+
+        with raises(GpuPriceError, match=r"\$0\.191/h"):
+            VastBackend(_settings(repo), runner).rent(
+                tuple(searches), avoid=[], max_price=0.134
+            )
+
+        assert _created(runner) == ["1", "2"]
+
+
+def test_the_price_never_changes_the_gpu_rented(repo: Path) -> None:
+    # Dearer than agreed, the first GPU isn't replaced by a cheaper next one.
+    searches = {
+        "Tesla_T4": _priced(0.191),
+        "RTX_3090": _priced(0.12, gpu="RTX 3090", first=2),
+    }
+    runner = ScriptedRunner(searches)
+
+    with raises(GpuPriceError, match="Tesla T4"):
+        VastBackend(_settings(repo), runner).rent(
+            tuple(searches), avoid=[], max_price=0.134
+        )
+
+    assert _created(runner) == []
+
+
+@mark.parametrize(
+    ("price", "max_price", "refused"),
+    [
+        (0.134, 0.134, False),
+        (0.13388888888888887, 0.134, False),  # The limit printed from it, rounded up.
+        (0.13444444444444445, 0.134, False),  # Rounded down.
+        (0.13444444444444445, 0.13444444444444445, False),
+        (0.1346, 0.134, True),  # Printed $0.135.
+        (0.12, 0.134, False),
+        (0.191, 0.134, True),
+        (0.191, None, False),
+    ],
+)
+def test_a_price_compares_as_printed(
+    price: float, max_price: float | None, refused: bool
+) -> None:
+    offer = Offer(7, "Tesla T4", 42, price, "FR")
+    assert offer.costs_more_than(max_price) is refused
+    assert not offer.costs_more_than(float(f"{price:.3f}"))
+
+
+def test_up_holds_the_price_for_the_machine_after_one_that_failed(repo: Path) -> None:
+    # The first machine never boots; by then its replacement costs more.
+    class Rising(FakeRunner):
+        prices = iter([0.134, 0.191])
+
+        def __call__(
+            self, args: list[str], **kwargs: Any
+        ) -> subprocess.CompletedProcess[str]:
+            if args[:3] == ["vastai", "search", "offers"]:
+                self.calls.append(list(args))
+                out, err = _priced(next(self.prices))
+                return subprocess.CompletedProcess(args, 0, out, err)
+            return super().__call__(args, **kwargs)
+
+    runner = Rising()
+    runner.instances = [{"actual_status": None, "cur_state": "stopped"}]
+    gpu_run = _gpu_run(repo, runner)
+
+    with raises(GpuPriceError):
+        gpu_run.up(max_price=0.134)
+
+    assert _created(runner) == ["1"]
+    assert len(_destroyed(runner)) == 1
+    assert gpu_run.state() is None
 
 
 def test_offers_reports_a_failed_search(repo: Path) -> None:
@@ -1473,6 +1590,80 @@ def test_pass_refuses_before_renting_anything(repo: Path) -> None:
     with raises(GpuRunError, match="already rented"):
         _pass(repo, runner)
     assert runner.calls == []
+
+
+def test_pass_over_its_price_rents_nothing(repo: Path) -> None:
+    runner = PassRunner(repo / ".run" / "gpu" / "main" / "out")
+    notebook = _demo(repo)
+    before = notebook.read_text()
+
+    with raises(GpuPriceError, match=r"\$0\.160/h now, more than .* \$0\.134/h"):
+        _pass(repo, runner, notebooks=[notebook], max_price=0.134, write_outputs=True)
+
+    assert [call[1] for call in runner.commands("vastai")] == ["search"]
+    assert not (repo / ".run" / "gpu" / "main" / "state.json").exists()
+    assert notebook.read_text() == before
+    # At that price, it runs.
+    _, result, _ = _pass(repo, runner, max_price=0.16)
+    assert len(result.reports) == 1
+
+
+def test_pass_refuses_a_max_price_that_is_no_price(repo: Path) -> None:
+    runner = FakeRunner()
+    for price in (0.0, -1.0, float("nan")):
+        with raises(GpuRunError, match="above 0"):
+            _pass(repo, runner, max_price=price)
+    assert runner.calls == []
+
+
+def test_cli_pass_refuses_the_risen_price_and_exits_1(
+    repo: Path, monkeypatch: MonkeyPatch
+) -> None:
+    notebook = _demo(repo)
+    asked: list[float | None] = []
+
+    def up(self: GpuRun, gpus: tuple[str, ...] = (), max_price: Any = None) -> str:
+        asked.append(max_price)
+        msg = "the price"
+        raise GpuPriceError(msg)
+
+    monkeypatch.setattr(GpuRun, "up", up)
+    monkeypatch.chdir(repo)
+
+    for option in (("--max-price", "0.134"), ()):
+        with raises(SystemExit) as code:
+            main(("labs", "gpu", "pass", str(notebook), *option))
+        assert code.value.code == 1
+
+    assert asked == [0.134, None]  # Off by default.
+
+
+def test_cli_pass_dry_run_says_the_price_would_be_refused(
+    repo: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+) -> None:
+    notebook = _demo(repo)
+    monkeypatch.setattr(
+        GpuRun, "cheapest", lambda self, gpus=(): Offer(7, "Tesla T4", 42, 0.191, "FR")
+    )
+    monkeypatch.chdir(repo)
+
+    def dry_run(*options: str) -> str:
+        main(("labs", "gpu", "pass", str(notebook), "--dry-run", *options))
+        return capsys.readouterr().out
+
+    out = dry_run("--max-price", "0.134")
+    assert "would rent: Tesla T4 at $0.191/h" in out
+    assert "over --max-price $0.134/h: the pass would be refused" in out
+    assert "--max-price" not in dry_run("--max-price", "0.191")
+    assert "--max-price" not in dry_run()
+    for options, max_price, over in (
+        (("--max-price", "0.134"), 0.134, True),
+        (("--max-price", "0.2"), 0.2, False),
+        ((), None, False),
+    ):
+        planned = json.loads(dry_run("--json", *options))
+        assert (planned["max_price"], planned["over_max_price"]) == (max_price, over)
+        assert planned["price_per_hour"] == approx(0.191)
 
 
 def test_last_runs_keeps_each_notebooks_last_success(tmp_path: Path) -> None:

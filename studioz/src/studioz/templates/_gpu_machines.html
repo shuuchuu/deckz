@@ -20,7 +20,7 @@
   <section class="gpu-machine">
     <h3>{{ machine.gpu }} <small>{{ machine.name }}</small></h3>
     <p>{% if machine.rented_at %}Louée à {{ machine.rented_at.astimezone().strftime('%H:%M') }}, il y a {{ hours | hours }}{% else %}Louée{% endif %}
-      {%- if machine.price is not none %}, {{ machine.price | dollars }}/h{% endif %}
+      {%- if machine.price is not none %}, {{ machine.price | hourly }}{% endif %}
       {%- if cost is not none %} : ≈ {{ cost | dollars }} jusqu'ici{% endif %}.
       Elle est facturée jusqu'à sa destruction.</p>
     {% if not running %}

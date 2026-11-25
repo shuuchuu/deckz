@@ -18,6 +18,7 @@ def pass_(
     *,
     short: bool = False,
     max_hours: float = 4.0,
+    max_price: float | None = None,
     write_outputs: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -44,6 +45,10 @@ def pass_(
             notebook without exactly one is refused)
         max_hours: The ceiling: the machine is destroyed this long after it
             was rented, whatever still runs
+        max_price: Dollars per hour no machine is rented above (no limit by
+            default): the pass is refused when the offer it would rent costs
+            more by then, its price named; compared to the tenth of a cent
+            --dry-run prints
         write_outputs: Write each run's outputs back into its notebook
             when it exited 0 with no cell raising (but those tagged
             `raises-exception`) nor shell command failing, as `deckz labs
@@ -51,12 +56,14 @@ def pass_(
             full runs of demos only)
         dry_run: Rent nothing: print the offer it would rent now, each
             notebook's last run time (from the machines' notes) and the
-            estimated cost
+            estimated cost (with --max-price, says whether the pass would be
+            refused at that price, and still exits 0)
         json: With --dry-run, print one JSON object: `machine`, `gpu`,
             `price_per_hour`, `location` (null when nothing is on offer),
-            `max_hours`, `ceiling_cost`, `setup_minutes`, `estimated_hours`
-            and `estimated_cost` (null when a notebook never ran), and
-            `notebooks`, each with its `notebook`, `name` and `last_seconds`
+            `max_price` (null without), `over_max_price`, `max_hours`,
+            `ceiling_cost`, `setup_minutes`, `estimated_hours` and
+            `estimated_cost` (null when a notebook never ran), and `notebooks`,
+            each with its `notebook`, `name` and `last_seconds`
         gpu: GPU names to rent instead of `labs.gpu.gpus`, in order of
             preference: `--gpu RTX_A4000 RTX_3090`, or `--gpu RTX_A4000 --gpu
             RTX_3090`; notebooks written right after them are told apart (a
@@ -83,9 +90,21 @@ def pass_(
     gpu_run = GpuRun(settings, machine=machine)
     found = list(notebook_paths([*notebooks, *paths]))
     if dry_run:
-        gpu_pass.check(gpu_run, found, short=short, write_outputs=write_outputs)
+        gpu_pass.check(
+            gpu_run,
+            found,
+            short=short,
+            write_outputs=write_outputs,
+            max_price=max_price,
+        )
         planned = gpu_pass.plan(
-            gpu_run, settings, found, short=short, max_hours=max_hours, gpus=gpus
+            gpu_run,
+            settings,
+            found,
+            short=short,
+            max_hours=max_hours,
+            max_price=max_price,
+            gpus=gpus,
         )
         if json:
             print(json_module.dumps(planned.as_json(settings.paths.git_dir), indent=2))
@@ -98,6 +117,7 @@ def pass_(
         found,
         short=short,
         max_hours=max_hours,
+        max_price=max_price,
         write_outputs=write_outputs,
         gpus=gpus,
         interval=interval,
@@ -151,6 +171,11 @@ def _print_plan(planned: "gpu_pass.PassPlan") -> None:
             f"{planned.machine}: would rent: {offer.gpu} at ${offer.price:.3f}/h"
             f" ({offer.location})"
         )
+        if planned.over_max_price:
+            print(
+                f"  over --max-price ${planned.max_price or 0:.3f}/h: the pass would"
+                " be refused"
+            )
     for run in planned.runs:
         last = "never ran" if run.last_seconds is None else f"{run.last_seconds} s"
         print(f"  {run.notebook}: last run {last}")

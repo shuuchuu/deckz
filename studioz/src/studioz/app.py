@@ -275,6 +275,30 @@ def _dollars(amount: float) -> str:
     return f"{amount:.2f} $".replace(".", ",")
 
 
+def _hourly(price: float) -> str:
+    """A GPU's price, to the tenth of a cent deckz compares prices to.
+
+    Returns:
+        `0,134 $/h`.
+    """
+    return f"{price:.3f} $/h".replace(".", ",")
+
+
+def _failure(job: Job) -> str:
+    """Why a job failed.
+
+    Returns:
+        In French for a GPU's price, else its log's last line.
+    """
+    refused = gpu.refusal(job)
+    if refused is None:
+        return job.failure
+    return (
+        f"Le prix a monté : {_hourly(refused.price)} au lieu des"
+        f" {_hourly(refused.accepted)} acceptés. Cette machine n'a pas été louée."
+    )
+
+
 def _hours(hours: float) -> str:
     minutes = round(hours * 60)
     if minutes < 60:
@@ -286,7 +310,10 @@ templates.env.filters["ago"] = _ago
 templates.env.filters["moment"] = _moment
 templates.env.filters["day"] = _day
 templates.env.filters["dollars"] = _dollars
+templates.env.filters["hourly"] = _hourly
 templates.env.filters["hours"] = _hours
+templates.env.filters["failure"] = _failure
+templates.env.filters["price_refusal"] = gpu.refusal
 templates.env.filters["gib"] = memory.gib
 templates.env.filters["size"] = _size
 templates.env.filters["markdown"] = _markdown
@@ -1246,8 +1273,9 @@ def jobs_badge(request: Request, studio: StudioDep, name: str) -> Response:
             "ended": job.ended.timestamp() * 1000,
             "state": job.state.name.lower(),
             "title": job.title,
-            "detail": job.failure,
-            "link": job.link,
+            "detail": _failure(job),
+            # A pass refused for its price ran nothing: no before/after to see.
+            "link": None if gpu.refusal(job) else job.link,
         }
         for job in jobs
         if job.finished and job.ended
@@ -2104,11 +2132,17 @@ def gpu_form(
     sorties_vu: Annotated[str | None, Form()] = None,
     plafond: Annotated[float | None, Form()] = None,
     plafond_auto: Annotated[float | None, Form()] = None,
+    accepte: Annotated[float | None, Form()] = None,
+    rouvrir_mode: Annotated[str | None, Query(alias="mode")] = None,
+    rouvrir_sorties: Annotated[str | None, Query(alias="sorties")] = None,
+    rouvrir_plafond: Annotated[float | None, Query(alias="plafond")] = None,
+    rouvrir_accepte: Annotated[float | None, Query(alias="accepte")] = None,
 ) -> Response:
     """The modal confirming a GPU pass: the offer, the estimate, the ceiling.
 
     Opened with lab notebooks' names (`tp`: every language of each), or
-    their files (`carnet` in the URL, when a pass is started again); then
+    their files (the URL's `carnet`, when a pass is started again, with the
+    choices it had and `accepte`, the price accepted then if it has risen); then
     sent again as the person changes it (`candidat`, the notebooks offered;
     `carnet`, those ticked), deckz's dry run each time.
 
@@ -2123,6 +2157,11 @@ def gpu_form(
         for name in tp or ():
             candidat += [n.file for n in listing.notebooks if n.name == name]
         carnet = candidat
+        mode = rouvrir_mode or mode
+        if rouvrir_sorties is not None:
+            sorties, sorties_vu = ("1" if rouvrir_sorties == "1" else None), "1"
+        plafond = rouvrir_plafond or plafond
+        accepte = rouvrir_accepte
     choice = _pass_choice(
         listing, candidat, carnet, mode, sorties, sorties_vu, plafond, plafond_auto
     )
@@ -2136,7 +2175,7 @@ def gpu_form(
         if choice.notebooks
         else gpu.Plan()
     )
-    busy = next((job for job in _gpu_jobs(studio, path) if _is_pass(job)), None)
+    busy = next((job for job in _gpu_jobs(studio, path) if gpu.is_pass(job)), None)
     return _render(
         request,
         "_gpu.html",
@@ -2148,6 +2187,7 @@ def gpu_form(
         ceiling=planned.ceiling(choice.ceiling),
         auto_ceiling=planned.ceiling(None),
         busy=busy,
+        accepted=accepte,
         kinds=labs.KINDS,
     )
 
@@ -2156,10 +2196,6 @@ def _gpu_jobs(studio: Studio, path: Path) -> list[Job]:
     return [
         job for job in studio.jobs.jobs(path) if job.lane == "gpu" and not job.finished
     ]
-
-
-def _is_pass(job: Job) -> bool:
-    return job.steps[0][1:4] == ("labs", "gpu", "pass")
 
 
 @router.post("/espaces/{name}/gpu/lancer", response_class=HTMLResponse)
@@ -2172,14 +2208,17 @@ def gpu_start(
     sorties: Annotated[str | None, Form()] = None,
     sorties_vu: Annotated[str | None, Form()] = None,
     plafond: Annotated[float | None, Form()] = None,
+    prix: Annotated[float | None, Form()] = None,
 ) -> Response:
     """Start the GPU pass the modal confirmed, as a job of the GPU lane.
+
+    `prix` is the price per hour the modal showed: deckz rents nothing dearer.
 
     Returns:
         The job.
 
     Raises:
-        HTTPException: 422 without a notebook or a ceiling.
+        HTTPException: 422 without a notebook, a ceiling or a price.
     """
     found = studio.workspace(name)
     path = found.worktree.path
@@ -2188,6 +2227,8 @@ def gpu_start(
     )
     if not choice.notebooks or choice.ceiling is None:
         raise HTTPException(422, "Choisissez au moins un notebook, et un plafond")
+    if not prix or prix < 0:
+        raise HTTPException(422, "Rouvrez « Exécuter sur GPU… » : il manque le prix")
     files = [notebook.file for notebook in choice.notebooks]
     shown = sorted({notebook.name for notebook in choice.notebooks})
     first = choice.notebooks[0]
@@ -2210,9 +2251,12 @@ def gpu_start(
             short=choice.short,
             write_outputs=choice.write_outputs,
             max_hours=choice.ceiling,
+            max_price=prix,
         ),
         form=f"/espaces/{name}/gpu/formulaire?"
-        + "&".join(f"carnet={quote(file)}" for file in files),
+        + "&".join(f"carnet={quote(file)}" for file in files)
+        + f"&mode={'court' if choice.short else 'complet'}"
+        + f"&sorties={int(choice.write_outputs)}&plafond={choice.ceiling:g}",
         lane="gpu",
         link=link,
         needs_memory=False,
@@ -2234,7 +2278,7 @@ def gpu_badge(request: Request, studio: StudioDep, name: str) -> Response:
         "_gpu_badge.html",
         workspace=found,
         found=gpu.machines(path),
-        renting=any(_is_pass(job) for job in _gpu_jobs(studio, path)),
+        renting=any(gpu.is_pass(job) for job in _gpu_jobs(studio, path)),
         now=datetime.now(UTC),
     )
 
@@ -2244,7 +2288,7 @@ def _gpu_machines(
 ) -> Response:
     found = studio.workspace(name)
     path = found.worktree.path
-    running = next((job for job in _gpu_jobs(studio, path) if _is_pass(job)), None)
+    running = next((job for job in _gpu_jobs(studio, path) if gpu.is_pass(job)), None)
     return _render(
         request,
         "_gpu_machines.html",
@@ -2286,7 +2330,7 @@ def gpu_stop(
     """
     found = studio.workspace(name)
     path = found.worktree.path
-    running = next((job for job in _gpu_jobs(studio, path) if _is_pass(job)), None)
+    running = next((job for job in _gpu_jobs(studio, path) if gpu.is_pass(job)), None)
     if running is not None:
         if confirme is None:
             return _gpu_machines(request, studio, name, asking=True)

@@ -4,7 +4,10 @@ A pass rents a machine that bills until it's destroyed, so it starts only
 from a modal giving the GPU, its price, the estimate and the ceiling (the
 workspace's `deckz labs gpu pass --dry-run --json`), its button naming the
 cost; then it runs as a job of its own lane (`studioz.jobs`), every option
-spelled out, deckz destroying the machine at its end, whatever the end.
+spelled out, deckz destroying the machine at its end, whatever the end. The
+price accepted is its `--max-price`: an offer dearer by the time deckz rents
+fails the job, which says so in French (`refusal`) and reopens the modal, its
+choices kept, for the price to be accepted again.
 studioz's agent can't start one (`studioz.agent`).
 
 The status bar shows each machine billing, from what the workspace keeps of
@@ -16,6 +19,7 @@ running it, else destroys it (`deckz labs gpu down`).
 
 import json
 import math
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -25,7 +29,7 @@ from pathlib import Path
 from deckz.configuring.settings import GlobalSettings
 from deckz.exceptions import DeckzError
 
-from .jobs import tidy
+from .jobs import Job, JobState, tidy
 from .watches import workspace_environment
 
 MACHINE = "main"
@@ -35,6 +39,16 @@ _PLAN_TIMEOUT = 120
 _STATUS_TIMEOUT = 60
 _DEFAULT_CEILING = 4.0
 """deckz's, when no earlier run gives an estimate."""
+
+
+# deckz's message (`deckz.labs.gpu`: keep them in step), over a log's lines.
+_TOO_DEAR = re.compile(
+    r"costs \$(?P<price>[\d.]+)/h now, more than --max-price \$(?P<accepted>[\d.]+)/h"
+)
+_LOCATION = re.compile(r"\s[\w.-]+\.py:\d+$")
+_REFUSAL_LINES = 20
+"""How far from its log's end a job's refusal is looked for: it's the last \
+thing a pass says, after a machine's destruction at most."""
 
 
 def _deckz(workspace: Path) -> str:
@@ -146,8 +160,12 @@ def pass_steps(
     short: bool,
     write_outputs: bool,
     max_hours: float,
+    max_price: float,
 ) -> list[list[str]]:
     """`deckz labs gpu pass`, every option spelled out.
+
+    The price accepted is given as the modal shows it: deckz compares prices to
+    that tenth of a cent, so it never refuses the very offer shown.
 
     Returns:
         The job's one step, to run in the workspace.
@@ -163,10 +181,42 @@ def pass_steps(
             "--write-outputs" if write_outputs else "--no-write-outputs",
             "--max-hours",
             f"{max_hours:g}",
+            "--max-price",
+            f"{max_price:.3f}",
             "--machine",
             MACHINE,
         ]
     ]
+
+
+def is_pass(job: Job) -> bool:
+    return job.steps[0][1:4] == ("labs", "gpu", "pass")
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A pass deckz refused because the price had risen."""
+
+    price: float
+    """Dollars per hour, the offer's when deckz was about to rent it."""
+    accepted: float
+
+
+def refusal(job: Job) -> Refusal | None:
+    """What a failed pass's log says of a price risen since it was accepted.
+
+    Returns:
+        Both prices, None if that's not why it failed.
+    """
+    if job.state is not JobState.FAILED or not is_pass(job):
+        return None
+    # One message, which the log wraps, a line it fills followed by where it was
+    # logged after a single space.
+    lines = [_LOCATION.sub("", tidy(line)) for line in list(job.log)]
+    found = _TOO_DEAR.search(" ".join(" ".join(lines[-_REFUSAL_LINES:]).split()))
+    if found is None:
+        return None
+    return Refusal(float(found["price"]), float(found["accepted"]))
 
 
 def down_steps(workspace: Path, machine: str) -> list[list[str]]:

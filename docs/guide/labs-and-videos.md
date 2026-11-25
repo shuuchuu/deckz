@@ -43,14 +43,18 @@ to the published copy, and the IDs are printed in handed-out PDFs: never change 
   `deckz labs gpu pass <notebooks> --write-outputs` then rents the machine, runs
   them, prints each run's report, writes the demos' outputs back, and destroys
   the machine, always: when done, on failure, past `--max-hours` (4 by default),
-  on Ctrl-C. A network cut of up to 30 minutes doesn't stop a pass. The machine
+  on Ctrl-C. The offer shown may be taken before the rental, and the next one
+  dearer: `--max-price 0.134` (dollars per hour, no limit by default) refuses to
+  rent one that costs more, naming its price. A network cut of up to 30 minutes
+  doesn't stop a pass. The machine
   runs Colab's own image, so what runs there runs on Colab. The steps also exist one by one (`up`, `queue`, `run`, `status --watch`,
   `fetch`, `down`: see the README), for a machine kept between passes, which
   bills until `down`; `deckz labs gpu status --offline` lists the machines this
   checkout has rented without asking Vast.ai. In studioz, "Exécuter sur GPU…" (a
   notebook's page, or the notebooks ticked in the TP view) runs the same pass after
-  a confirmation giving the GPU, the estimate and the ceiling; studioz's agent
-  can't start one.
+  a confirmation giving the GPU, its price, the estimate and the ceiling, the price
+  accepted being its `--max-price`: if it has risen, the pass is refused and the
+  new price can be accepted; studioz's agent can't start one.
 - Writing a notebook for Colab: its runtime is Python 3.13 (pin a project the
   notebook installs accordingly), and the image sets `UV_CONSTRAINT` and
   `UV_SYSTEM_PYTHON`, so `!uv pip install --system <packages>` (or `!pip install`)

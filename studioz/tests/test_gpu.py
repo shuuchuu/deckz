@@ -1,14 +1,22 @@
 import json
+import logging
 import re
 import subprocess
 import sys
 from datetime import datetime, timedelta
+from html import unescape
+from io import StringIO
 from pathlib import Path
 from time import monotonic, sleep
 
 from fastapi.testclient import TestClient
 from pytest import fixture
-from studioz.jobs import JobState
+from rich.console import Console
+from rich.logging import RichHandler
+from studioz.jobs import Job, JobState, tidy
+
+from deckz.labs.gpu import Offer, _too_dear
+from studioz import gpu
 
 ORIGIN = {"Origin": "http://localhost:8421"}
 BASE = "/espaces/demo"
@@ -23,7 +31,11 @@ from datetime import datetime
 from pathlib import Path
 
 args = sys.argv[1:]
-if args[:3] == ["labs", "gpu", "pass"] and "--dry-run" not in args:
+if (
+    args[:3] == ["labs", "gpu", "pass"]
+    and "--dry-run" not in args
+    and not Path(".run/real-pass").exists()
+):
     state = Path(".run/gpu/main/state.json")
 
     def stop(*_):
@@ -47,12 +59,16 @@ from deckz.cli import main
 main(args)
 """
 
-# Vast.ai's CLI: one offer, and each destruction logged.
+# Vast.ai's CLI: one offer, at `.run/price`'s price if there's one, each rental
+# asked (never made) and each destruction logged.
 _VASTAI = """#!/bin/sh
 case "$1 $2" in
   "search offers")
+    price=0.16
+    if [ -f .run/price ]; then price=$(cat .run/price); fi
     echo '[{"id": 7, "gpu_name": "Tesla T4", "machine_id": 42,
-            "dph_total": 0.16, "geolocation": "FR"}]' ;;
+            "dph_total": '"$price"', "geolocation": "FR"}]' ;;
+  "create instance") echo "$3" >> .run/created ;;
   "destroy instance") echo "$3" >> .run/destroyed ;;
 esac
 """
@@ -117,7 +133,8 @@ def test_the_modal_gives_the_offer_and_the_ceiling(
     assert page.count('name="carnet"') == 2
     assert f'value="{LAB}/demo-fr.ipynb" checked' in page
     assert 'name="sorties" value="1" checked' in page
-    assert "Tesla T4, 0,16 $/h" in page
+    assert "Tesla T4, 0,160 $/h" in page
+    assert 'name="prix" value="0.160"' in page
     assert "jamais exécuté ainsi" in page
     # No estimate: deckz's 4 h ceiling, and the button says the most it costs.
     assert 'name="plafond" value="4"' in page
@@ -211,6 +228,7 @@ def test_a_pass_runs_as_a_job_and_is_stopped_after_a_question(
             "sorties": "1",
             "sorties_vu": "1",
             "plafond": "2",
+            "prix": "0.160",
         },
         headers=ORIGIN,
     ).text
@@ -227,6 +245,8 @@ def test_a_pass_runs_as_a_job_and_is_stopped_after_a_question(
         "--write-outputs",
         "--max-hours",
         "2",
+        "--max-price",
+        "0.160",
         "--machine",
         "main",
     )
@@ -306,7 +326,12 @@ def test_a_pass_job_is_stopped_from_the_dialog(
     jobs = client.app.state.studio.jobs  # pyrefly: ignore[missing-attribute]
     client.post(
         f"{BASE}/gpu/lancer",
-        data={"carnet": [f"{LAB}/demo-fr.ipynb"], "mode": "court", "plafond": "1"},
+        data={
+            "carnet": [f"{LAB}/demo-fr.ipynb"],
+            "mode": "court",
+            "plafond": "1",
+            "prix": "0.160",
+        },
         headers=ORIGIN,
     )
     job = jobs.jobs(workspace)[0]
@@ -324,3 +349,152 @@ def test_a_pass_job_is_stopped_from_the_dialog(
     assert f"/taches/{job.id}/arreter" not in page
     jobs.stop(workspace, job.id)
     _wait(lambda: job.finished)
+
+
+def test_a_price_risen_since_the_modal_is_refused_and_accepted_again(
+    lab: Path, workspace: Path, client: TestClient
+) -> None:
+    # The real `deckz labs gpu pass`, on a fake Vast.ai: its message is the one
+    # studioz reads.
+    (workspace / ".run" / "real-pass").touch()
+    price = workspace / ".run" / "price"
+    price.write_text("0.13388888888888887")
+    files = [f"{LAB}/demo-fr.ipynb"]
+    page = _form(client, {"carnet": files, "candidat": files})
+    shown = re.search(r'name="prix" value="([^"]*)"', page)
+    assert shown is not None
+    assert shown[1] == "0.134"
+    assert "0,134 $/h" in page
+
+    def rent(accepted: str) -> Job:
+        response = client.post(
+            f"{BASE}/gpu/lancer",
+            data={
+                "carnet": files,
+                "mode": "complet",
+                "sorties_vu": "1",
+                "sorties": "1",
+                "plafond": "1.5",
+                "prix": accepted,
+            },
+            headers=ORIGIN,
+        )
+        assert response.status_code == 200
+        jobs = client.app.state.studio.jobs  # pyrefly: ignore[missing-attribute]
+        job = jobs.jobs(workspace)[0]
+        _wait(lambda: job.finished)
+        assert job.state is JobState.FAILED
+        return job
+
+    price.write_text("0.19111")
+    job = rent(shown[1])
+
+    assert not (workspace / ".run" / "created").exists()
+    page = client.get(f"{BASE}/taches/{job.id}").text
+    said = (
+        "Le prix a monté : 0,191 $/h au lieu des 0,134 $/h acceptés."
+        " Cette machine n&#39;a pas été louée."
+    )
+    assert said in page
+    assert "Relancer…" not in page
+    assert "Voir l'avant/après" not in unescape(page)
+    again = re.search(r'data-url="([^"]*)">Accepter le nouveau prix…', page)
+    assert again is not None
+    badge = client.get(f"{BASE}/taches/resume").text
+    ended = re.search(r'data-ended="([^"]*)"', badge)
+    assert ended is not None
+    last = json.loads(unescape(ended[1]))[0]
+    assert (last["detail"], last["link"]) == (unescape(said), None)
+
+    # The modal again: the same choices, the price of now and the one accepted.
+    page = client.post(unescape(again[1]), headers=ORIGIN).text
+    assert f'value="{files[0]}" checked' in page
+    assert 'name="sorties" value="1" checked' in page
+    assert 'name="plafond" value="1.5"' in page
+    assert "vous aviez accepté 0,134 $/h" in page
+    assert 'name="prix" value="0.191"' in page
+    assert _rent_button(page)
+
+    # Accepted, deckz goes on to rent it (the fake one then refuses).
+    job = rent("0.191")
+    assert (workspace / ".run" / "created").exists()
+    assert gpu.refusal(job) is None
+    page = client.get(f"{BASE}/taches/{job.id}").text
+    assert "Le prix a monté" not in page
+    assert "Relancer…" in page
+
+
+def test_the_shown_price_is_never_refused_by_its_rounding(
+    lab: Path, workspace: Path, client: TestClient
+) -> None:
+    (workspace / ".run" / "real-pass").touch()
+    price = workspace / ".run" / "price"
+    for cost in ("0.13444444444444445", "0.1345", "0.13388888888888887"):
+        price.write_text(cost)
+        (workspace / ".run" / "created").unlink(missing_ok=True)
+        files = [f"{LAB}/demo-fr.ipynb"]
+        page = _form(client, {"carnet": files, "candidat": files})
+        shown = re.search(r'name="prix" value="([^"]*)"', page)
+        assert shown is not None
+        client.post(
+            f"{BASE}/gpu/lancer",
+            data={"carnet": files, "plafond": "1", "prix": shown[1]},
+            headers=ORIGIN,
+        )
+        jobs = client.app.state.studio.jobs  # pyrefly: ignore[missing-attribute]
+        job = jobs.jobs(workspace)[0]
+        _wait(lambda job=job: job.finished)
+        assert (workspace / ".run" / "created").exists(), list(job.log)
+
+
+def test_a_pass_reopens_with_its_choices(lab: Path, client: TestClient) -> None:
+    files = [f"{LAB}/demo-fr.ipynb"]
+    url = f"{BASE}/gpu/formulaire?carnet={files[0]}"
+
+    page = client.post(f"{url}&mode=court&sorties=0&plafond=3", headers=ORIGIN).text
+    assert 'value="court" checked' in page
+    assert 'name="plafond" value="3"' in page
+    page = client.post(f"{url}&mode=complet&sorties=0&plafond=3", headers=ORIGIN).text
+    assert 'name="sorties" value="1">' in page
+    assert "vous aviez accepté" not in page
+    # A pass kept from before: its notebooks only.
+    page = client.post(url, headers=ORIGIN).text
+    assert 'name="sorties" value="1" checked' in page
+
+
+def test_renting_needs_the_price_shown(
+    lab: Path, workspace: Path, client: TestClient
+) -> None:
+    data = {"carnet": [f"{LAB}/demo-fr.ipynb"], "plafond": "1"}
+    for prix in ({}, {"prix": "0"}, {"prix": "-1"}):
+        response = client.post(
+            f"{BASE}/gpu/lancer", data={**data, **prix}, headers=ORIGIN
+        )
+        assert response.status_code == 422
+    jobs = client.app.state.studio.jobs  # pyrefly: ignore[missing-attribute]
+    assert jobs.jobs(workspace) == []
+
+
+def test_a_refusal_is_read_however_the_log_wraps(tmp_path: Path) -> None:
+    offer = Offer(7, "Tesla T4", 42, 0.191, "FR")
+    for width in range(60, 200):
+        stream = StringIO()
+        console = Console(file=stream, width=width)
+        handler = RichHandler(console=console)
+        record = logging.LogRecord(
+            "deckz",
+            logging.ERROR,
+            "__init__.py",
+            170,
+            _too_dear(offer, 0.134),
+            (),
+            None,
+        )
+        handler.emit(record)
+        job = Job(1, tmp_path, "pass", (("deckz", "labs", "gpu", "pass"),), tmp_path)
+        job.log.extend(tidy(line) for line in stream.getvalue().splitlines())
+        job.log.append("(code de sortie 1)")
+        job.state = JobState.FAILED
+        assert gpu.refusal(job) == gpu.Refusal(0.191, 0.134), list(job.log)
+        job.state = JobState.STOPPED
+        assert gpu.refusal(job) is None

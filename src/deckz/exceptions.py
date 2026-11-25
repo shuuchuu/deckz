@@ -115,6 +115,10 @@ class GpuRunError(DeckzError):
     """`deckz labs gpu` failed: no machine rented or booted, or a remote step failed."""
 
 
+class GpuPriceError(GpuRunError):
+    """The offer to rent costs more than `deckz labs gpu pass --max-price`."""
+
+
 class VideoSceneError(DeckzError):
     """A `@register_scene` class is declared in a way deckz can't parse."""
 
