@@ -134,7 +134,9 @@ but a dry run (a pass starts from its modal, which gives the cost). An API error
 Claude Code answers with (`AssistantMessage.error`: not logged in, a wrong model) is
 one entry naming its fix (`agent._API_ERRORS`), and Claude Code exiting shows its
 stderr's last lines (`options(stderr=…)`); either makes `Login` check again at once
-(`Agents.on_failure`). A question it asks
+(`Agents.on_failure`). A tool's error result is an error for the person only when it's a
+refusal (studioz's, a hook of the repository's, Claude Code's); any other is a muted
+`failed` entry, which the agent goes on from (`agent._failed_tool`). A question it asks
 (`AskUserQuestion`) is a form in the panel: a `PreToolUse` hook defers it, so
 the turn ends on it and it waits in `.run/studioz/agent/question.json`, across
 restarts, until the answers resume the session, where Claude Code runs the call

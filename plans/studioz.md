@@ -136,10 +136,9 @@ Found along the way, not done (each increment's "Left" has the rest):
   `uv.lock` stale, and the next `uv run` there rewrites it. Merge such a change
   with a `uv lock` committed in slides at once (as `1cf2de1d` did for
   `claude-agent-sdk`); each workspace's own `uv.lock` follows when it syncs.
-- The agent sometimes writes its commands' descriptions in English, although the
-  appended prompt asks for French (later turns were in French); a command failing
-  for an ordinary reason (`grep` finding nothing, exit 1) shows as "Refusé ou en
-  échec".
+- ~~The agent sometimes writes its commands' descriptions in English; a command failing
+  for an ordinary reason shows as "Refusé ou en échec".~~ Done 2026-11-25
+  (`finir-studioz.md`, K6).
 - `test_interrupt_does_not_wait_for_running_compilations` (above) failed a
   second time during phase 3, in the pre-commit hook; it passes alone. On
   2026-10-15 it failed again in the hook, with `test_cli_typst.py::
@@ -1998,7 +1997,8 @@ notes), most useful first:
   2026-11-25 (`finir-studioz.md`, K3).
 - ~~A warning before a workflow when the five-hour window is nearly full; a limit pause
   that survives a studioz restart.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
-- An ordinary failing command (`grep` finding nothing) shown as "Refusé ou en échec".
+- ~~An ordinary failing command (`grep` finding nothing) shown as "Refusé ou en
+  échec".~~ Done 2026-11-25 (`finir-studioz.md`, K6).
 - `deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
   every notebook again: read them once.
 - Ctrl+P finds decks, not content files nor scenes; nor recent ones first.

@@ -141,16 +141,12 @@ def test_entries(tmp_path: Path) -> None:
             [
                 ToolResultBlock("1", "ok", is_error=False),
                 ToolResultBlock("2", f"No such file: {tmp_path}/b.md", is_error=True),
-                ToolResultBlock(
-                    "3", "PreToolUse:Bash hook error: `git commit` est refusé", True
-                ),
             ]
         ),
     )
     assert entries(tmp_path, UserMessage([ToolResultBlock("2", "x", True)]), True) == []
     assert [(e.text, e.detail) for e in failed] == [
-        ("Refusé ou en échec", "No such file: b.md"),
-        ("Refusé par studioz", "`git commit` est refusé"),
+        ("Étape en échec", "No such file: b.md"),
     ]
 
     assert entries(tmp_path, _result())[0].text == "Terminé en 2 s"
@@ -168,6 +164,93 @@ def test_entries(tmp_path: Path) -> None:
     )
     warning = RateLimitEvent(RateLimitInfo("allowed_warning"), "u", "s")
     assert entries(tmp_path, warning) == []
+
+
+@mark.parametrize(
+    ("text", "kind", "what", "detail"),
+    [
+        ("Exit code 1", "failed", "Commande sans résultat (code 1)", ""),
+        (
+            "Exit code 2\ngrep: a.md: No such file",
+            "failed",
+            "Commande en échec (code 2)",
+            "grep: a.md: No such file",
+        ),
+        (
+            "<tool_use_error>String to replace not found in file.</tool_use_error>",
+            "failed",
+            "Étape en échec",
+            "String to replace not found in file.",
+        ),
+        (
+            "PreToolUse:Bash hook error: Never skip the git hooks",
+            "error",
+            "Refusé par une règle du dépôt",
+            "Never skip the git hooks",
+        ),
+        (
+            "Permission for this action was denied by the Claude Code auto mode "
+            "classifier. Reason: x",
+            "error",
+            "Refusé par Claude Code",
+            None,
+        ),
+        (
+            "The server-side auto mode classifier gave no verdict (x), so auto mode "
+            "cannot determine the safety of Bash.",
+            "error",
+            "Refusé par Claude Code",
+            None,
+        ),
+        # A command's own words about permissions aren't a refusal.
+        (
+            "Exit code 1\nls: /root: Permission denied",
+            "failed",
+            "Commande en échec (code 1)",
+            "ls: /root: Permission denied",
+        ),
+    ],
+)
+def test_a_failed_step_is_not_a_refusal(
+    tmp_path: Path, text: str, kind: str, what: str, detail: str | None
+) -> None:
+    (entry,) = entries(tmp_path, UserMessage([ToolResultBlock("1", text, True)]))
+    assert (entry.kind, entry.text) == (kind, what)
+    assert entry.detail == (text if detail is None else detail)
+
+
+def test_a_failed_command_shows_its_output_s_end(tmp_path: Path) -> None:
+    text = "Exit code 1\nTraceback\n" + "  File x\n" * 100 + "AssertionError: fr"
+    (entry,) = entries(tmp_path, UserMessage([ToolResultBlock("1", text, True)]))
+    assert entry.detail.startswith("…")
+    assert entry.detail.endswith("AssertionError: fr")
+    assert len(entry.detail) == 400
+
+
+def test_studioz_s_own_refusals(tmp_path: Path) -> None:
+    def shown(text: str) -> list[Entry]:
+        return entries(tmp_path, UserMessage([ToolResultBlock("1", text, True)]))
+
+    for command in (
+        "git commit -am x",
+        "deckz labs gpu up",
+        "deckz i18n mark-synced a.md --reason x",
+        "deckz labs mark-current a.ipynb --reason x",
+    ):
+        hook_input: Any = {"tool_name": "Bash", "tool_input": {"command": command}}
+        output: Any = asyncio.run(agent._refuse_git(hook_input, None, {"signal": None}))
+        reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+        (entry,) = shown(f"PreToolUse:Bash hook error: {reason}")
+        assert (entry.kind, entry.text) == ("error", "Refusé par studioz")
+        assert entry.detail == agent._short(reason)
+
+    context: Any = None
+    denied: Any = asyncio.run(agent._deny("WebFetch", {}, context))
+    assert [e.text for e in shown(denied.message)] == ["Refusé par studioz"]
+
+    # A question left unanswered is the person's own doing, shown as theirs.
+    for reason in agent._UNANSWERED:
+        assert shown(reason) == []
 
 
 def test_the_hook_refuses_commits() -> None:

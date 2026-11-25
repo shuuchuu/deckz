@@ -63,9 +63,14 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3, K4, K5.
-- **Next:** K6. No answer from the user is needed for it.
-- **Questions:** none.
+- **Done:** K1, K2, K3, K4, K5, K6.
+- **Next:** K7, then K8. No answer from the user is needed for K7, nor for the rest of K8.
+- **Questions:**
+  1. (blocks one item of K8 only.) The price of a GPU may rise between studioz's modal,
+     where the person accepts it, and the machine's start. Should the run then be refused,
+     naming the new price, or go on and only say so? Recommendation: refuse, through a
+     `deckz labs gpu pass --max-price` off by default, which studioz sets to the price it
+     showed; in a terminal nothing changes.
 - **Answers:** none.
 
 ## Log
@@ -205,3 +210,32 @@ again. Not tried: a real limit.
 read raw): no warning can show on it, and a nearly full week doesn't warn (it would on
 every workflow for days). A question left by an Opus workflow and answered after a restart
 goes on with studioz's model, not the workflow's.
+
+### K6, what the agent panel calls a failure (2026-11-25)
+
+**Failures.** Only a refusal is red now, under its author's name: "Refusé par studioz"
+(its hook, `_deny`), "Refusé par une règle du dépôt" (a hook of the repository's, which
+was shown as studioz's), "Refusé par Claude Code" (the auto mode's classifier, a
+permission it lacks). Anything else is a muted line under the step, which the agent goes
+on from: "Commande sans résultat (code 1)", "Commande en échec (code 2)" with the end of
+its output (a traceback's last line was cut), "Étape en échec" for another tool. A
+question left unanswered no longer adds its red line: the transcript already said it.
+In the agent's sessions still on this machine (three days of November, 105 commands), the
+six red lines were all ordinary failures.
+
+**Descriptions.** No description was in English in those 105 commands, and nine were
+missing ("Commande", all `python3 -c` on a notebook). The appended prompt now asks for
+both, always, with an example, for subagents too.
+
+Tests (`studioz/tests/test_agent.py`): each kind of failure and refusal, each reason
+studioz refuses with, the unanswered questions, the output's end.
+
+Tried on a slides workspace, in headless Chromium, with one real turn (Sonnet, 0.17 $,
+studioz's fetch off): a `grep` finding nothing, an `ls` and a Read of what doesn't exist,
+muted; `git stash list`, red; the four descriptions in French. Not tried for real: a
+refusal of the repository's hooks or of Claude Code's (worded as in the transcripts of
+other sessions and in 2.1.283, which studioz runs), and whether the new prompt ends the
+missing descriptions: it takes a longer conversation.
+
+**Left:** Claude Code's own words ("File does not exist") stay in English; the entries of
+a transcript kept from before stay as they were.

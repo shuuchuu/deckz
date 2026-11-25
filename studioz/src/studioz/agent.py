@@ -197,8 +197,11 @@ avec toi et à la main, en voyant les formations construites en direct.
 
 - La personne connaît le contenu des formations, pas l'outillage : réponds en \
 français, simplement, sans jargon git ni détails de commandes, et dis ce que \
-tu as changé, fichier par fichier. Écris aussi en français la description \
-de chaque commande que tu lances : la personne la voit.
+tu as changé, fichier par fichier.
+- La personne voit la description de chaque commande que tu lances, et de \
+chaque sous-agent : n'en omets aucune, et écris-la toujours en français, même \
+si tes instructions sont en anglais (« Chercher Kafka dans le contenu », pas \
+« Search content for Kafka »).
 - Ne committe jamais, ne pousse jamais, ne change pas de branche : la personne \
 committe elle-même depuis studioz quand elle le décide, en voyant les \
 modifications.
@@ -290,8 +293,9 @@ class Entry:
     """A line of the transcript a page shows."""
 
     kind: str
-    """`person`, `text`, `tool`, `error`, `end`, `notice` or `aside` (a \
-    conversation set aside for this one, which the person may take back)."""
+    """`person`, `text`, `tool`, `failed` (a step the agent goes on from), \
+    `error`, `end`, `notice` or `aside` (a conversation set aside for this one, \
+    which the person may take back)."""
     text: str
     detail: str = ""
     at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
@@ -355,6 +359,12 @@ class Slide:
 
 
 ASK = "AskUserQuestion"
+_WROTE = "La personne a écrit un message au lieu de répondre."
+_DISMISSED = "La personne a écarté la question."
+_STOPPED = "La personne a arrêté sans répondre."
+_NO_ANSWER = "La personne n'a pas répondu."
+_UNANSWERED = (_WROTE, _DISMISSED, _STOPPED, _NO_ANSWER)
+"""What the agent is told of a question left unanswered."""
 OTHER = "__autre__"
 """A radio button's value for a free answer."""
 
@@ -441,6 +451,11 @@ def _relative(workspace: Path, value: object) -> str:
     return str(value or "").replace(f"{workspace}/", "")
 
 
+def _tail(text: str, limit: int = _DETAIL) -> str:
+    text = text.strip()
+    return text if len(text) <= limit else "…" + text[1 - limit :]
+
+
 def tool_entry(workspace: Path, block: ToolUseBlock) -> Entry:
     """What a tool use says on one line, in French.
 
@@ -509,21 +524,58 @@ def _assistant(workspace: Path, message: AssistantMessage) -> list[Entry]:
     return found
 
 
-# How Claude Code words a hook's refusal (studioz's own, `_refuse_git`).
+# How Claude Code (2.1.283) words a hook's refusal (studioz's own, `_refuse_git`,
+# or the repository's), and its own.
 _HOOK_REFUSAL = re.compile(r"^PreToolUse:\w+ hook error:\s*")
+_REFUSAL = re.compile(
+    r"^(?:Permission (?:for this|to) |Claude requested permissions"
+    r"|The user doesn't want to |.*cannot determine the safety of )"
+)
+_OURS = ("refusé dans studioz", "et studioz ne montre pas de demande")
+"""What each of studioz's own refusals says (`_refuse_git`, `_deny`)."""
+_EXIT = re.compile(r"^Exit code (\d+)\s*")
+_TOOL_ERROR = re.compile(r"</?tool_use_error>")
+
+
+def _failed_tool(text: str) -> Entry | None:
+    """What a tool's error result says in the panel.
+
+    Only a refusal is an error for the person: the agent reads an ordinary
+    failure (a `grep` finding nothing, an edit whose text moved) and goes on.
+
+    Args:
+        text: What the agent was told.
+
+    Returns:
+        Its entry; None for a question left unanswered, which the transcript
+        already says.
+    """
+    if text.startswith(_UNANSWERED):
+        return None
+    reason, hook = _HOOK_REFUSAL.subn("", text)
+    if any(words in reason for words in _OURS):
+        return Entry("error", "Refusé par studioz", _short(reason))
+    if hook:
+        return Entry("error", "Refusé par une règle du dépôt", _short(reason))
+    if _REFUSAL.match(text):
+        return Entry("error", "Refusé par Claude Code", _short(text))
+    if found := _EXIT.match(text):
+        # A command's reason is at its output's end (a traceback).
+        output = _tail(text[found.end() :])
+        what = "Commande en échec" if output else "Commande sans résultat"
+        return Entry("failed", f"{what} (code {found[1]})", output)
+    return Entry("failed", "Étape en échec", _short(_TOOL_ERROR.sub("", text)))
 
 
 def _failed_tools(workspace: Path, message: UserMessage) -> list[Entry]:
     if not isinstance(message.content, list):
         return []
-    found = []
-    for block in message.content:
-        if isinstance(block, ToolResultBlock) and block.is_error:
-            text = _relative(workspace, _result_text(block)).strip()
-            reason, refused = _HOOK_REFUSAL.subn("", text)
-            what = "Refusé par studioz" if refused else "Refusé ou en échec"
-            found.append(Entry("error", what, _short(reason)))
-    return found
+    found = [
+        _failed_tool(_relative(workspace, _result_text(block)).strip())
+        for block in message.content
+        if isinstance(block, ToolResultBlock) and block.is_error
+    ]
+    return [entry for entry in found if entry is not None]
 
 
 def _result(
@@ -1336,7 +1388,7 @@ class Conversation:
             return False
         # The person takes over from a pause, or from a question.
         self._unpause()
-        self._decline("La personne a écrit un message au lieu de répondre.")
+        self._decline(_WROTE)
         about = self.target(about, slide)
         current = self.about
         if self.afresh_for(about):
@@ -1707,9 +1759,7 @@ class Conversation:
                 return PermissionResultAllow(
                     updated_input={**data, "answers": pending["answers"]}
                 )
-            return PermissionResultDeny(
-                message=pending.get("declined") or "La personne n'a pas répondu."
-            )
+            return PermissionResultDeny(message=pending.get("declined") or _NO_ANSWER)
         answers: asyncio.Future[dict[str, str] | None] = (
             asyncio.get_running_loop().create_future()
         )
@@ -1721,7 +1771,7 @@ class Conversation:
             self.question = None
             await self._notify()
         if given is None:
-            return PermissionResultDeny(message="La personne a arrêté sans répondre.")
+            return PermissionResultDeny(message=_STOPPED)
         await self._add(Entry("person", "\n".join(f"{q} → {given[q]}" for q in given)))
         return PermissionResultAllow(updated_input={**data, "answers": given})
 
@@ -1770,7 +1820,7 @@ class Conversation:
 
         What the agent changed stays.
         """
-        if not self.running and self._decline("La personne a écarté la question."):
+        if not self.running and self._decline(_DISMISSED):
             await self._add(Entry("notice", "Question écartée"))
             return
         if self.paused_until is not None and not self.running:

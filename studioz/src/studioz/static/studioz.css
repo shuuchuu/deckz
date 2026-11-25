@@ -375,8 +375,9 @@ dialog a.change { font-family: var(--mono); font-size: 0.9em; overflow-wrap: any
 .agent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-entry[data-kind="person"] { align-self: flex-end; max-width: 90%; background: color-mix(in srgb, var(--accent) 12%, transparent); padding: 0.3rem 0.6rem; border-radius: 8px; }
 .agent-entry .who { margin: 0; font-size: 0.75em; color: var(--muted); }
-.agent-entry[data-kind="tool"], .agent-entry[data-kind="end"], .agent-entry[data-kind="changes"], .agent-entry[data-kind="notice"] { color: var(--muted); font-size: 0.82em; }
+.agent-entry[data-kind="tool"], .agent-entry[data-kind="failed"], .agent-entry[data-kind="end"], .agent-entry[data-kind="changes"], .agent-entry[data-kind="notice"] { color: var(--muted); font-size: 0.82em; }
 .agent-entry[data-kind="tool"] .agent-text::before { content: "→ "; }
+.agent-entry[data-kind="failed"] .agent-text::before { content: "↳ "; }
 .agent-entry[data-kind="notice"] { border-left: 3px solid var(--muted); padding-left: 0.5rem; }
 .agent-entry[data-kind="aside"] { border-left: 3px solid var(--accent); padding-left: 0.5rem; font-size: 0.85em; }
 .agent-entry[data-kind="aside"] .agent-detail { white-space: pre-wrap; color: var(--muted); }
