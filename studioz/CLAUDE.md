@@ -40,9 +40,11 @@ after running 30 s is started again by the page following it, studioz's
 terminal printing why.
 A link out of studioz (the PDF's, the agent's Markdown, a notebook's) opens a new
 tab.
-The PDF's own outline (Typst's headings: parts and sections, not frames) is the
-Formations view's "Plan" on a deck's page (`deck.js`, `pdf.getOutline()`), below the
-deck list: a click goes to the page, the heading of the page in view is marked.
+The PDF's own outline (Typst's headings: parts and sections), each heading followed by
+its frames (`/cadres`), is the Formations view's "Plan" on a deck's page (`deck.js`,
+`pdf.getOutline()`), below the deck list: a click goes to the page, the frame of the
+page in view is marked. A frame's title is Pandoc's Markdown: the pages show it as text
+(`static/titles.js`).
 A click on a page opens its frame's source (`deckz.analyzing.frames`, from
 what the build recorded, never compiling in studioz's process) in the editor
 beside it (`static/editor.js`, CodeMirror), which saves through

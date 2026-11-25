@@ -3,9 +3,10 @@
 // A click on a page opens its frame's source in the editor beside it. The
 // "Avant/après" view shows the frames changed since the last commit
 // (`_comparison.html`), each page drawn by pdf.js once in view. The PDF's
-// outline is the Formations view's "Plan" (`_sidebar.html`).
+// outline and its frames are the Formations view's "Plan" (`_sidebar.html`).
 import { SourceEditor } from "/static/editor.js";
 import { showPanel } from "/static/layout.js";
+import { plainTitle } from "/static/titles.js";
 import * as pdfjsLib from "/static/vendor/pdfjs/pdf.min.mjs";
 
 globalThis.pdfjsLib = pdfjsLib;
@@ -104,15 +105,17 @@ function showSlide() {
   document.body.dispatchEvent(new Event("slide-in-view"));
 }
 
-// The PDF's outline: Typst's headings (parts, sections, subsections), not its
-// frames. A click goes to the page; the heading of the page in view is marked,
-// or the closed one around it. What the person opened or closed stays across
-// builds, keyed by the titles from the top.
+// The Plan: the PDF's outline (Typst's headings: parts, sections, subsections),
+// each heading followed by its frames. A click goes to the page; the frame of
+// the page in view is marked, or its heading, or the closed one around it. What
+// the person opened or closed stays across builds, keyed by the titles from the
+// top; only the parts holding sections start open, so that the Plan starts as a
+// table of contents.
 const outline = document.getElementById("outline");
 const outlineTree = document.getElementById("outline-tree");
 const outlineEmpty = document.getElementById("outline-empty");
 const outlineFold = document.getElementById("outline-fold");
-let headings = []; // {page, link, dest}, in the PDF's order
+let headings = []; // {page, link, dest} or a frame's {page, link}, in the PDF's order
 const toggled = new Map(); // key -> open
 let marked = null;
 
@@ -127,6 +130,23 @@ async function pageOf(pdf, dest) {
   }
 }
 
+// Each heading's own frames, those before its first subheading: a frame is under
+// the last heading at or before its page. One on several pages counts once.
+function framesUnder(entries) {
+  const before = [];
+  let previous = null;
+  for (const frame of frames.values()) {
+    const same = previous && frame.page === previous.page + 1 && frame.file &&
+      frame.file === previous.file && frame.line === previous.line;
+    previous = frame;
+    if (same) continue;
+    let owner = null;
+    for (const entry of entries) if (entry.page && entry.page <= frame.page) owner = entry;
+    (owner ? owner.frames : before).push(frame);
+  }
+  return before;
+}
+
 async function loadOutline(pdf) {
   if (!outline) return;
   let found = [];
@@ -135,43 +155,65 @@ async function loadOutline(pdf) {
   } catch (error) {
     console.error("studioz: could not read the outline", error);
   }
-  const shown = [];
-  async function items(nodes, depth, parent) {
+  const entries = [];
+  async function read(nodes) {
     const list = [];
     for (const node of nodes) {
-      const key = parent ? `${parent}\u0000${node.title}` : node.title;
-      const item = document.createElement("li");
-      const link = Object.assign(document.createElement("a"), {
-        href: "#",
-        textContent: node.title,
-      });
-      const heading = { page: await pageOf(pdf, node.dest), link, dest: node.dest };
-      if (heading.page) link.title = `Page ${heading.page}`;
-      shown.push(heading);
-      if (node.items?.length) {
-        const details = document.createElement("details");
-        details.dataset.key = key;
-        details.open = toggled.get(key) ?? depth === 0;
-        const summary = document.createElement("summary");
-        summary.append(link);
-        const children = document.createElement("ul");
-        children.append(...(await items(node.items, depth + 1, key)));
-        details.append(summary, children);
-        item.append(details);
-      } else {
-        item.append(link);
-      }
-      list.push(item);
+      const entry = { title: node.title, dest: node.dest, page: await pageOf(pdf, node.dest), frames: [] };
+      entries.push(entry);
+      entry.children = await read(node.items ?? []);
+      list.push(entry);
     }
     return list;
   }
+  const roots = await read(found);
+  const before = framesUnder(entries);
+
+  const shown = [];
+  function link(text, heading) {
+    const element = Object.assign(document.createElement("a"), { href: "#", textContent: text });
+    if (heading.page) element.title = `Page ${heading.page}`;
+    shown.push({ ...heading, link: element });
+    return element;
+  }
+  function frameItem(frame) {
+    const item = document.createElement("li");
+    item.className = "outline-frame";
+    item.append(link(plainTitle(frame), { page: frame.page }));
+    return item;
+  }
+  function headingItem(entry, depth, parent) {
+    const key = parent ? `${parent}\u0000${entry.title}` : entry.title;
+    const item = document.createElement("li");
+    const element = link(entry.title, { page: entry.page, dest: entry.dest });
+    if (!entry.frames.length && !entry.children.length) {
+      item.append(element);
+      return item;
+    }
+    const details = document.createElement("details");
+    details.dataset.key = key;
+    details.open = toggled.get(key) ?? (depth === 0 && entry.children.length > 0);
+    const summary = document.createElement("summary");
+    summary.append(element);
+    const children = document.createElement("ul");
+    children.append(
+      ...entry.frames.map(frameItem),
+      ...entry.children.map((child) => headingItem(child, depth + 1, key)),
+    );
+    details.append(summary, children);
+    item.append(details);
+    return item;
+  }
   const top = outlineTree.scrollTop;
-  outlineTree.replaceChildren(...(await items(found, 0, "")));
+  outlineTree.replaceChildren(
+    ...before.map(frameItem),
+    ...roots.map((entry) => headingItem(entry, 0, "")),
+  );
   outlineTree.scrollTop = top;
   headings = shown;
   marked = null;
   outlineEmpty.hidden = shown.length > 0;
-  outlineEmpty.textContent = "Ce PDF n'a pas de plan : aucune partie ni section.";
+  outlineEmpty.textContent = "Ce PDF n'a pas de plan : aucune partie ni section, aucun cadre.";
   markOutline();
 }
 
@@ -209,7 +251,8 @@ if (outline) {
     const heading = headings.find((found) => found.link === link);
     if (!heading) return;
     if (deck.dataset.view === "changes") setView("slides");
-    linkService.goToDestination(heading.dest);
+    if (heading.dest) linkService.goToDestination(heading.dest);
+    else viewer.scrollPageIntoView({ pageNumber: heading.page });
   });
   // `toggle` doesn't bubble.
   outlineTree.addEventListener("toggle", (event) => {

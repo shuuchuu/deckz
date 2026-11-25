@@ -537,6 +537,7 @@ body.shell { display: flex; flex-direction: column; height: 100vh; overflow: hid
 .primary-sidebar .outline-tree a.current { color: var(--accent); font-weight: 600; }
 .outline-tree > li > a.current, .outline-tree ul > li > a.current { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; }
 .tree-root { font-family: var(--mono); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.primary-sidebar .outline-frame a:not(:hover) { color: var(--muted); }
 .primary-sidebar .workflows li { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
 .primary-sidebar .workflows button { padding: 0.15rem 0.6rem; font-size: 0.9em; text-align: left; }
 
