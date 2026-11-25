@@ -677,6 +677,11 @@ button.status-item:hover { background: rgb(255 255 255 / 0.15); }
 .notification-center[hidden] { display: none; }
 .notification-center header { display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem 0.3rem 0.7rem; border-bottom: 1px solid var(--line); }
 .notification-center header h2 { margin: 0 auto 0 0; }
+/* Beside the agent, never over its send button. */
+body:not(.agent-folded) .toasts { --beside: calc(min(var(--agent-width), 45vw) + 5px); right: calc(var(--beside) + 0.8rem); width: min(26rem, calc(100vw - var(--beside) - 1.6rem)); }
+@media (max-width: 700px) {
+  body:not(.agent-folded) .toasts { --beside: 0px; }
+}
 .notification-center header .icon { border-color: transparent; background: transparent; color: var(--muted); font-size: 0.8rem; }
 .notification-center header .icon:hover { color: var(--text); }
 .notification-list { margin: 0; padding: 0; list-style: none; overflow: auto; }

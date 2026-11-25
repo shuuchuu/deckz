@@ -190,23 +190,26 @@ window.addEventListener("storage", (event) => {
   if (event.key?.endsWith(`-${workspace}`)) renderCenter();
 });
 
-// A job's log follows its end as it grows, unless the person scrolled up
-// in it: each reload replaces it.
-const scrolled = new Map();
-body.addEventListener("htmx:beforeSwap", () => {
+// A job's log follows its end as it grows, unless the person scrolled up in it:
+// each reload replaces it, and one that grew while the panel was hidden goes to
+// its end once shown.
+const scrolled = new Map(); // a job's id -> where the person left its log
+document.addEventListener("scroll", (event) => {
+  const log = event.target.closest?.(".job-log");
+  const id = log?.closest(".job")?.id;
+  if (!id || !log.clientHeight) return;
+  if (log.scrollHeight - log.scrollTop - log.clientHeight < 8) scrolled.delete(id);
+  else scrolled.set(id, log.scrollTop);
+}, true); // `scroll` doesn't bubble.
+function followLogs() {
   for (const log of document.querySelectorAll(".job-log")) {
-    const id = log.closest(".job")?.id;
-    if (!id) continue;
-    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
-    scrolled.set(id, atEnd ? null : log.scrollTop);
+    log.scrollTop = scrolled.get(log.closest(".job")?.id) ?? log.scrollHeight;
   }
-});
+}
 body.addEventListener("htmx:afterSettle", (event) => {
-  for (const log of document.querySelectorAll(".job-log")) {
-    const top = scrolled.get(log.closest(".job")?.id);
-    log.scrollTop = top ?? log.scrollHeight;
-  }
+  followLogs();
   if (event.target.closest?.("#jobs-badge") || event.target.id === "jobs-badge") followEnded();
 });
+new ResizeObserver(followLogs).observe(document.querySelector('[data-panel-view="taches"]'));
 
 renderCenter();

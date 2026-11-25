@@ -92,9 +92,12 @@ upload or a publication reopens its dialog. A build or a render waits while the
 machine has less memory available than `studioz --min-free-memory` (3 GiB;
 `studioz.memory`, `/proc/meminfo`, shown in the status bar), one held job started per
 check, unless "Lancer quand même"; uploads, publications and GPU passes never wait (a
-`down` held back would leave a machine billing). `static/notifications.js` notifies each
-job's end as VS Code does (a toast, the status bar's bell, a desktop notification
-when the page is hidden), from the status bar's jobs item.
+`down` held back would leave a machine billing). A click on the memory item lists what
+studioz runs and what each takes (`memory.uses`: the watches, the baselines' builds, the
+jobs, the agents, each with its children; `deckz.processes`). `static/notifications.js`
+notifies each job's end as VS Code does (a toast beside the agent's panel, the status
+bar's bell, a desktop notification when the page is hidden), from the status bar's jobs
+item, and keeps a job's log at its end unless the person scrolled up in it.
 `studioz.videos` backs the Vidéos view and a scene's page (`static/video.js`):
 the workspace's `deckz videos list --json`, its render in a `<video>` beside its
 module in the editor (`studioz.sources` edits `.py` under the scenes' directory
