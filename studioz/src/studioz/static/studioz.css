@@ -367,6 +367,9 @@ dialog a.change { font-family: var(--mono); font-size: 0.9em; overflow-wrap: any
 .agent-context.warn { color: var(--danger); }
 .agent-long { margin: 0.3rem 0.7rem; font-size: 0.85em; color: var(--muted); border-left: 3px solid var(--danger); padding-left: 0.5rem; }
 .agent-long[hidden] { display: none; }
+.agent-resume { margin: 0.3rem 0.7rem; font-size: 0.85em; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 0.5rem; }
+.agent-resume[hidden] { display: none; }
+.usage-warning { margin: 0; font-size: 0.9em; border-left: 3px solid var(--danger); padding-left: 0.5rem; }
 .agent-log { flex: 1; min-height: 0; overflow-y: auto; padding: 0.5rem 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .agent-entry { font-size: 0.9em; }
 .agent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -412,8 +415,9 @@ dialog a.change { font-family: var(--mono); font-size: 0.9em; overflow-wrap: any
 .agent-error[hidden] { display: none; }
 .agent-form { border-top: 1px solid var(--line); padding: 0.5rem 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .agent-form textarea { font: inherit; font-size: 0.9em; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); resize: vertical; }
-.agent-actions { display: flex; gap: 0.5rem; align-items: center; }
-.agent-actions .hint { font-size: 0.78em; }
+.agent-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.agent-actions button { white-space: nowrap; }
+.agent-actions .hint { font-size: 0.78em; flex: 1 1 8rem; }
 
 /* The agent, asked from a dialog or the editor. */
 button.small { padding: 0 0.4rem; font-size: 0.8em; }

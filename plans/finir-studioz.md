@@ -63,10 +63,8 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3, K4.
-- **Next:** K5. No answer from the user is needed for it: a pause whose reset passed
-  while studioz was closed offers a button rather than resume by itself, since it spends
-  the person's quota. Nor for K6.
+- **Done:** K1, K2, K3, K4, K5.
+- **Next:** K6. No answer from the user is needed for it.
 - **Questions:** none.
 - **Answers:** none.
 
@@ -169,3 +167,41 @@ and with no link, two reserved PDFs not built, all named, button disabled; the c
 notes built alone from the dialog; a third made-up link, then the three documents built
 from the dialog: nothing left, "Envoyer 3 PDF" enabled (not clicked). The dry run takes
 1.3 s there. Not tried: a real `--reserve` (it reaches Google Drive).
+
+### K5, usage limits (2026-11-25)
+
+**The pause.** Kept in `.run/studioz/agent/pause.json`, with the turn's model (a
+workflow's Opus goes on as Opus). studioz takes the pauses up as it starts, with no page
+open: one whose limit hasn't reset goes on and resumes by itself on time; one whose limit
+reset while studioz was closed is offered in the panel ("Reprendre maintenant", or
+"Annuler la reprise"), and stays offered at the next starts. A message, an answer, a new
+conversation or the previous one taken back drop it, as before. A workspace closed during
+its pause is no longer resumed (its directory was made again).
+
+**The warning.** The dialog of a workflow (workspace, deck, home page) and a report's
+follow-up say when the five-hour window is at 75 % or more (the panel's red) how full it
+is, when it's renewed, and that the agent would pause; another sentence when it's used
+up. It never blocks. The windows are kept in the main checkout's
+`.run/studioz/usage.json`, so a studioz just started knows them; the panel's tooltip says
+when they were seen, and a window renewed since is dropped (before, the last figure stayed
+shown). A one-file "Traduire avec l'agent" doesn't warn.
+
+Found on the way: "reprendra seul 18:30" had lost its "à"; "Annuler la reprise" wrapped
+onto three lines.
+
+Tests (`studioz/tests/test_agent.py`, `test_workflows.py`): the pause taken up and
+resumed, offered, dropped, its file unreadable, its workspace closed, the route; the
+warning's thresholds, the windows kept and renewed, the three dialogs.
+
+Tried on a slides workspace, in headless Chromium (`--model claude-nonexistent-9`, no
+usage spent; the pauses and the windows written by hand, removed after): a pause resumed
+by itself 20 s after the start with no page open; one over for an hour offered, then
+resumed from the panel; one to come kept across two starts, then cancelled; the warning
+in a workspace's dialog and the home page's. studioz's fetch was off, so that the other
+sessions' workspaces stayed as they were. The buttons' line fixed after, not looked at
+again. Not tried: a real limit.
+
+**Left:** the account used here reports only its seven-day window today (one Haiku turn,
+read raw): no warning can show on it, and a nearly full week doesn't warn (it would on
+every workflow for days). A question left by an Opus workflow and answered after a restart
+goes on with studioz's model, not the workflow's.

@@ -2281,11 +2281,14 @@ async def agent_events(
             state: dict[str, object] = {
                 "running": conversation.running,
                 "asking": question is not None,
-                "usage": agent.usage_summary(conversation.account.windows),
+                "usage": agent.usage_summary(
+                    conversation.account.windows, conversation.account.seen
+                ),
                 "model": agent.model_label(conversation.model),
                 "pausedUntil": agent.when(conversation.paused_until)
                 if conversation.paused_until
                 else "",
+                "resumeOffered": conversation.offered,
                 "undoable": len(conversation.undoable.files)
                 if conversation.undoable
                 else 0,
@@ -2513,6 +2516,7 @@ def _workflow_form(
         and bool(studio.agents.conversation(found.worktree.path).entries),
         answers=answers,
         base=workspaces.base_name(studio.main),
+        usage=agent.long_task_warning(studio.agents.account),
         **context,
     )
 
@@ -2834,6 +2838,7 @@ def _report_dialog(
         report=report,
         parts=report.parts() if report.path.is_file() else [],
         workflow=workflow,
+        usage=agent.long_task_warning(studio.agents.account),
         **context,
     )
 
@@ -2931,6 +2936,21 @@ async def agent_undo(studio: StudioDep, name: str) -> Response:
 async def agent_stop(studio: StudioDep, name: str) -> Response:
     found = studio.workspace(name)
     await studio.agents.conversation(found.worktree.path).interrupt()
+    return Response(status_code=204)
+
+
+@router.post("/espaces/{name}/agent/reprendre")
+async def agent_resume(studio: StudioDep, name: str) -> Response:
+    """Resume a pause whose limit reset while studioz was closed.
+
+    Returns:
+        204, or 409 with why not (Claude Code not logged in, no pause anymore).
+    """
+    found = studio.workspace(name)
+    if why := await _agent_refusal(studio):
+        return JSONResponse({"error": why}, status_code=409)
+    if not await studio.agents.conversation(found.worktree.path).resume():
+        return JSONResponse({"error": "L'agent n'est plus en pause"}, status_code=409)
     return Response(status_code=204)
 
 
@@ -3046,6 +3066,12 @@ async def _stop_idle(studio: Studio) -> None:
         await studio.agents.stop_idle()
 
 
+async def _load_paused(studio: Studio) -> None:
+    """Take up the agents' pauses a previous studioz left."""
+    found = await asyncio.to_thread(workspaces.workspaces, studio.settings)
+    studio.agents.load_paused(one.worktree.path for one in found)
+
+
 def create_app(
     repository: Path,
     watches: Watches | None = None,
@@ -3105,10 +3131,14 @@ def create_app(
         fetcher or updates.Fetcher(),
     )
     studio.agents.on_failure = studio.login.forget
+    studio.agents.account.keep_in(main / workspaces.STATE_DIR / "usage.json")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        tasks = [asyncio.create_task(_stop_idle(studio))]
+        tasks = [
+            asyncio.create_task(_stop_idle(studio)),
+            asyncio.create_task(_load_paused(studio)),
+        ]
         if fetch_every is not None:
             tasks.append(asyncio.create_task(_keep_current_every(studio, fetch_every)))
         try:

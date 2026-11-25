@@ -145,8 +145,8 @@ Found along the way, not done (each increment's "Left" has the rest):
   2026-10-15 it failed again in the hook, with `test_cli_typst.py::
   test_ctrl_c_stops_the_build_at_once` (its build not stopped within 20 s): both
   passed alone and on the next run.
-- A limit pause doesn't survive a studioz restart (a pending question now
-  does); no warning before a long task when a usage window is nearly full.
+- ~~A limit pause doesn't survive a studioz restart; no warning before a long task when
+  a usage window is nearly full.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
 - ~~The upload dialog says nothing of the PDFs `deckz upload` refuses for their Drive
   link (`unlinked`, `unbuilt`).~~ Done 2026-11-25 (`finir-studioz.md`, K4).
 - ~~The sandbox fails on the colleague's machine~~ Done 2026-10-23: phase 6,
@@ -1996,9 +1996,9 @@ the first one first, since it stops a newcomer before anything else works.
 notes), most useful first:
 - ~~The timing tests (the agent's question, deckz's two Ctrl-C ones).~~ Done
   2026-11-25 (`finir-studioz.md`, K3).
-- A warning before a workflow (a QA, the translation backlog) when the five-hour
-  window is nearly full; a limit pause that survives a studioz restart; an ordinary
-  failing command (`grep` finding nothing) shown as "Refusé ou en échec".
+- ~~A warning before a workflow when the five-hour window is nearly full; a limit pause
+  that survives a studioz restart.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
+- An ordinary failing command (`grep` finding nothing) shown as "Refusé ou en échec".
 - `deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
   every notebook again: read them once.
 - Ctrl+P finds decks, not content files nor scenes; nor recent ones first.

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import shutil
 import subprocess
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
@@ -1481,6 +1482,207 @@ def test_a_pause_is_cancelled(tmp_path: Path, factory: FakeFactory) -> None:
         assert conversation.paused_until is None
 
     asyncio.run(scenario())
+
+
+def _restarted(
+    workspace: Path, factory: FakeFactory, until: float | None = None
+) -> Agents:
+    """Another studioz on `workspace`, the pause it finds ending `until`.
+
+    Returns:
+        Its agents.
+    """
+    pause = workspace / AGENT_DIR / "pause.json"
+    if until is not None:
+        kept = json.loads(pause.read_text("utf8"))
+        pause.write_text(json.dumps({**kept, "until": until}), "utf8")
+    agents = Agents(factory)
+    agents.load_paused([workspace, workspace / "jamais-ouvert"])
+    return agents
+
+
+def test_a_pause_survives_a_restart(tmp_path: Path, factory: FakeFactory) -> None:
+    async def scenario() -> None:
+        first = Conversation(tmp_path, factory)
+        assert await first.send("limite", model="opus")
+        assert first._task is not None
+        await first._task
+        await first.close()
+        assert first.paused_until is not None
+
+        # No page opened: the agent still resumes by itself, on time.
+        agents = _restarted(tmp_path, factory)
+        assert len(agents._conversations) == 1
+        conversation = agents.conversation(tmp_path)
+        assert conversation.paused_until == first.paused_until
+        assert not conversation.offered
+        await agents.stop_idle()  # not due yet
+        assert not conversation.running
+
+        conversation.paused_until = time() - 1
+        await agents.stop_idle()
+        assert conversation._task is not None
+        await conversation._task
+        assert factory.clients[-1].prompts == [agent.RESUME]
+        # Where it stopped: its session, on its workflow's model.
+        assert factory.clients[-1].options.resume == "session-1"
+        assert factory.clients[-1].options.model == "opus"
+        assert not (tmp_path / AGENT_DIR / "pause.json").exists()
+        assert _restarted(tmp_path, factory)._conversations == {}
+
+    asyncio.run(scenario())
+
+
+def test_a_pause_over_while_studioz_was_closed_is_offered(
+    tmp_path: Path, factory: FakeFactory
+) -> None:
+    async def scenario() -> None:
+        await _send_and_wait(Conversation(tmp_path, factory), "limite")
+        agents = _restarted(tmp_path, factory, until=time() - 60)
+        conversation = agents.conversation(tmp_path)
+        assert conversation.offered
+        await agents.stop_idle()
+        assert not conversation.running
+        # It stays offered at the next start, until the person says.
+        assert _restarted(tmp_path, factory).conversation(tmp_path).offered
+        assert await conversation.resume()
+        assert conversation._task is not None
+        await conversation._task
+        assert factory.clients[-1].prompts == [agent.RESUME]
+        assert not conversation.offered
+        assert not await conversation.resume()
+        assert len(factory.clients) == 2
+
+    asyncio.run(scenario())
+
+
+def test_a_pause_dropped_stays_so_after_a_restart(
+    tmp_path: Path, factory: FakeFactory
+) -> None:
+    async def scenario() -> None:
+        conversation = Conversation(tmp_path, factory)
+        for drop in (
+            conversation.interrupt,
+            conversation.reset,
+            lambda: _send_and_wait(conversation, "Bonjour"),
+        ):
+            await _send_and_wait(conversation, "limite")
+            assert Conversation(tmp_path, factory).paused_until is not None
+            await drop()
+            assert Conversation(tmp_path, factory).paused_until is None
+        (tmp_path / AGENT_DIR / "pause.json").write_text("{", "utf8")
+        assert Conversation(tmp_path, factory).paused_until is None
+
+    asyncio.run(scenario())
+
+
+def test_a_closed_workspace_is_not_resumed(
+    tmp_path: Path, factory: FakeFactory
+) -> None:
+    workspace = tmp_path / "espace"
+    workspace.mkdir()
+    agents = Agents(factory)
+    conversation = agents.conversation(workspace)
+
+    async def scenario() -> None:
+        await _send_and_wait(conversation, "limite")
+        conversation.paused_until = time() - 1
+        shutil.rmtree(workspace)
+        await agents.stop_idle()
+        assert not conversation.running
+        assert not workspace.exists()
+
+    asyncio.run(scenario())
+
+
+def test_the_panel_resumes_an_offered_pause(
+    repository: Path, workspace: Path, factory: FakeFactory, logged_in: Login
+) -> None:
+    directory = workspace / AGENT_DIR
+    directory.mkdir(parents=True)
+    pause = {"until": time() - 60, "model": "sonnet"}
+    (directory / "pause.json").write_text(json.dumps(pause), "utf8")
+    app = create_app(repository, agents=Agents(factory), login=logged_in)
+    with TestClient(app, base_url="http://localhost:8421") as client:
+        assert "data-agent-resume" in client.get("/espaces/demo").text
+        response = client.post(f"{BASE}/reprendre", headers=ORIGIN)
+        assert response.status_code == 204
+        _wait_idle(_conversation(client, workspace))
+        assert factory.clients[-1].prompts == [agent.RESUME]
+        again = client.post(f"{BASE}/reprendre", headers=ORIGIN)
+        assert again.status_code == 409
+        assert again.json()["error"] == "L'agent n'est plus en pause"
+        logged_in.check = lambda: (False, "Claude Code n'est connecté à aucun compte")
+        logged_in.forget()
+        refused = client.post(f"{BASE}/reprendre", headers=ORIGIN)
+        assert "aucun compte" in refused.json()["error"]
+
+
+def test_studioz_starts_with_the_pauses_left(
+    repository: Path, workspace: Path, factory: FakeFactory, logged_in: Login
+) -> None:
+    directory = workspace / AGENT_DIR
+    directory.mkdir(parents=True)
+    pause = {"until": time() + 600, "model": "sonnet"}
+    (directory / "pause.json").write_text(json.dumps(pause), "utf8")
+    agents = Agents(factory)
+    app = create_app(repository, agents=agents, login=logged_in)
+    with TestClient(app, base_url="http://localhost:8421"):
+        deadline = monotonic() + 10
+        while workspace not in agents._conversations:
+            assert monotonic() < deadline, "the pause was never taken up"
+            sleep(0.02)
+    assert agents.conversation(workspace).paused_until == pause["until"]
+
+
+def _five_hours(used: float, resets_at: float | None = None) -> tuple[Any, ...]:
+    return (
+        agent.Window("five_hour", used, resets_at or time() + 600),
+        agent.Window("seven_day", 0.99, time() + 86400),
+    )
+
+
+def test_a_long_task_warns_when_the_window_is_nearly_full() -> None:
+    account = agent.Account()
+    assert agent.long_task_warning(account) == ""
+    # The week's window isn't the one a task empties.
+    account.saw(_five_hours(0.74))
+    assert agent.long_task_warning(account) == ""
+    account.saw(_five_hours(0.82))
+    warning = agent.long_task_warning(account)
+    assert "est utilisée à 82 % (renouvelée " in warning
+    assert "un travail long peut l'épuiser" in warning
+    account.saw(_five_hours(1.0))
+    assert "est épuisée (renouvelée " in agent.long_task_warning(account)
+    account.saw(())  # an event naming no window
+    assert "est épuisée" in agent.long_task_warning(account)
+    # Renewed since Claude Code reported it: what's left isn't known.
+    account.saw(_five_hours(1.0, time() - 1))
+    assert agent.long_task_warning(account) == ""
+    assert [w.name for w in account.windows] == ["seven_day"]
+
+
+def test_the_windows_are_kept_across_restarts(tmp_path: Path) -> None:
+    path = tmp_path / ".run" / "studioz" / "usage.json"
+    account = agent.Account()
+    account.keep_in(path)
+    assert account.windows == ()
+    found = _five_hours(0.8)
+    account.saw(found)
+    again = agent.Account()
+    again.keep_in(path)
+    assert again.windows == found
+    summary = agent.usage_summary(again.windows, again.seen)
+    assert "Vu au dernier tour de l'agent (à " in str(summary["title"])
+    # A window with no reset time is over once its length went by.
+    bare = [{"name": "five_hour", "used": 0.9, "resets_at": None}]
+    for age, left in ((4 * 3600, 1), (6 * 3600, 0)):
+        kept = {"seen": time() - age, "windows": bare}
+        path.write_text(json.dumps(kept), "utf8")
+        account.keep_in(path)
+        assert len(account.windows) == left
+    path.write_text("{", "utf8")
+    agent.Account().keep_in(path)
 
 
 class DeferringClient:

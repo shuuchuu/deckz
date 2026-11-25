@@ -27,6 +27,7 @@
   </div>
   {% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if usage and parts and workflow and workflow.then %}<p class="usage-warning" role="status">{{ usage }}</p>{% endif %}
   <footer>
     {% if workflow and workflow.then %}
     <button type="submit"{% if not parts %} disabled{% endif %}>{{ workflow.then.title }}</button>

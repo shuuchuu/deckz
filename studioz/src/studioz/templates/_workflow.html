@@ -52,6 +52,7 @@
   {% endif %}
   {% if missing %}<p class="error" role="alert">La skill « {{ missing }} » n'existe pas dans cet espace : ce workflow ne peut pas démarrer.</p>{% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}{% if dropped %} Choisissez à nouveau les fichiers.{% endif %}</p>{% endif %}
+  {% if usage %}<p class="usage-warning" role="status">{{ usage }}</p>{% endif %}
   <footer>
     <button type="submit"{% if missing %} disabled{% endif %}>Commencer</button>
     {% if workspace is none %}<span class="indicator">Création et installation de l'espace… (quelques secondes)</span>{% endif %}

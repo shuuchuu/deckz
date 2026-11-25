@@ -27,8 +27,12 @@ Opus spent a five-hour window in an afternoon (plan, "Phase 6").
 
 Claude's usage limits are the account's (the person's other uses of Claude
 count too): the panel shows the five-hour and seven-day windows as Claude Code
-reports them, each turn's estimated usage, and a turn stopped by a limit is a
-pause: the conversation resumes by itself once the limit resets.
+reports them (kept across restarts, `Account.keep_in`), each turn's estimated
+usage, and a workflow's dialog warns when the five-hour window is nearly full
+(`long_task_warning`). A turn stopped by a limit is a pause: the conversation
+resumes by itself once the limit resets. The pause outlives studioz too; where the
+limit reset while studioz was closed, the panel offers to resume instead
+(`Conversation.offered`): it spends the person's usage, maybe days later.
 
 The conversation outlives a page and studioz itself: its session id and the
 transcript shown are kept under the workspace's `.run/studioz/agent/`, and
@@ -57,7 +61,7 @@ import re
 import shutil
 import subprocess
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
@@ -99,6 +103,8 @@ _SESSION = "session"
 _TRANSCRIPT = "transcript.jsonl"
 _QUESTION = "question.json"
 """The question a turn ended on (deferred), until the session resumes with it."""
+_PAUSE = "pause.json"
+"""When the limit that paused the conversation resets, and its turn's model."""
 _ABOUT = "about"
 """The file the conversation is about, or `MANY`."""
 _CONTEXT = "context"
@@ -618,11 +624,11 @@ def when(timestamp: float) -> str:
     """A reset time, in French.
 
     Returns:
-        « 18:30 » today, else « le 13/10 à 08:00 ».
+        « à 18:30 » today, else « le 13/10 à 08:00 ».
     """
     moment = datetime.fromtimestamp(timestamp)
     if moment.date() == datetime.now().date():
-        return moment.strftime("%H:%M")
+        return moment.strftime("à %H:%M")
     return moment.strftime("le %d/%m à %H:%M")
 
 
@@ -644,8 +650,20 @@ class Window:
     """The share used, from 0 to 1."""
     resets_at: float | None
 
+    def over(self, seen: float) -> bool:
+        """Whether it was renewed since it was `seen` (a time).
+
+        Returns:
+            Whether it did: its share used then says nothing anymore.
+        """
+        resets = self.resets_at or seen + _DURATIONS.get(self.name, 7 * 86400)
+        return time() >= resets
+
 
 _WINDOWS = {"five_hour": ("5 h", "des 5 heures"), "seven_day": ("7 j", "de la semaine")}
+_FIVE_HOURS = "five_hour"
+_DURATIONS = {_FIVE_HOURS: 5 * 3600}
+"""How long a window lasts, in seconds; a week if not given."""
 _WARN = 0.75
 
 
@@ -667,8 +685,14 @@ def windows(info: RateLimitInfo) -> tuple[Window, ...]:
     return (Window(info.rate_limit_type or "?", info.utilization, info.resets_at),)
 
 
-def usage_summary(found: tuple[Window, ...]) -> dict[str, object]:
+def usage_summary(
+    found: tuple[Window, ...], seen: float | None = None
+) -> dict[str, object]:
     """What the panel shows of the account's usage.
+
+    Args:
+        found: The account's windows.
+        seen: When Claude Code reported them, if known.
 
     Returns:
         `text` (« 5 h : 11 % · 7 j : 77 % »), `title` (with the reset times),
@@ -688,6 +712,7 @@ def usage_summary(found: tuple[Window, ...]) -> dict[str, object]:
     title = (
         "Votre abonnement Claude (tout ce que vous faites avec Claude compte) : "
         + " ; ".join(details)
+        + (f". Vu au dernier tour de l'agent ({when(seen)})." if seen else "")
     )
     return {"text": text, "title": title, "warn": any(w.used >= _WARN for w in found)}
 
@@ -706,7 +731,63 @@ class Account:
     """What every conversation shares: the account's usage windows."""
 
     def __init__(self) -> None:
-        self.windows: tuple[Window, ...] = ()
+        self._windows: tuple[Window, ...] = ()
+        self.seen: float | None = None
+        """When Claude Code reported the windows."""
+        self._path: Path | None = None
+
+    @property
+    def windows(self) -> tuple[Window, ...]:
+        """The windows as last reported, but those renewed since."""
+        return tuple(w for w in self._windows if not w.over(self.seen or 0))
+
+    def keep_in(self, path: Path) -> None:
+        """Keep the windows in the file `path`, starting from those it holds.
+
+        A studioz just started then knows how full they were at the last turn.
+        """
+        self._path = path
+        try:
+            kept = json.loads(path.read_text(encoding="utf8"))
+            seen = float(kept["seen"])
+            found = tuple(Window(**window) for window in kept["windows"])
+        except (OSError, ValueError, TypeError, KeyError):
+            return
+        self.seen, self._windows = seen, found
+
+    def saw(self, found: tuple[Window, ...]) -> None:
+        """Take in the windows Claude Code reports, if it reports any."""
+        if not found:
+            return
+        self.seen, self._windows = time(), found
+        if self._path is not None:
+            kept = {"seen": self.seen, "windows": [asdict(w) for w in found]}
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            self._path.write_text(json.dumps(kept), encoding="utf8")
+
+
+def long_task_warning(account: Account) -> str:
+    """What to say before a long task when the five-hour window is nearly full.
+
+    Returns:
+        It, in French; nothing when the window has room, or isn't known.
+    """
+    window = next((w for w in account.windows if w.name == _FIVE_HOURS), None)
+    if window is None or window.used < _WARN:
+        return ""
+    resets = f" (renouvelée {when(window.resets_at)})" if window.resets_at else ""
+    if window.used >= 1:
+        return (
+            "La fenêtre des 5 heures de votre abonnement Claude est épuisée"
+            f"{resets} : l'agent se mettra sans doute en pause dès le début, "
+            "jusqu'à ce qu'elle se renouvelle."
+        )
+    return (
+        "La fenêtre des 5 heures de votre abonnement Claude est utilisée à "
+        f"{round(window.used * 100)} %{resets} : un travail long peut l'épuiser "
+        "avant sa fin. L'agent se mettrait alors en pause jusqu'à ce qu'elle se "
+        "renouvelle."
+    )
 
 
 def entries(
@@ -1041,11 +1122,15 @@ class Conversation:
         self.account = account or Account()
         self.paused_until: float | None = None
         """When a limit stopped the agent: it resumes by itself then."""
+        self.offered = False
+        """Whether the pause ended while studioz was closed: the agent then \
+        resumes only when the person says so (`resume`)."""
         self._limited_until: float | None = None
         self._api_failed = False
         """Whether an API error ended the turn running (`_API_ERRORS`)."""
         self._factory = client_factory
         self._directory = workspace / AGENT_DIR
+        self._load_pause()
         self.entries: list[Entry] = self._load()
         self.running = False
         self._stopped = False
@@ -1250,7 +1335,7 @@ class Conversation:
         if self.running or not prompt.strip():
             return False
         # The person takes over from a pause, or from a question.
-        self.paused_until = None
+        self._unpause()
         self._decline("La personne a écrit un message au lieu de répondre.")
         about = self.target(about, slide)
         current = self.about
@@ -1289,11 +1374,57 @@ class Conversation:
 
     async def resume_if_due(self) -> None:
         """Resume a conversation a limit paused, once the limit reset."""
-        if self.paused_until is None or self.running or time() < self.paused_until:
+        if (
+            self.paused_until is None
+            or self.offered
+            or self.running
+            or time() < self.paused_until
+        ):
             return
-        self.paused_until = None
+        if not self.workspace.is_dir():
+            # Closed since: its conversation went with it.
+            self.paused_until = None
+            return
+        await self.resume()
+
+    async def resume(self) -> bool:
+        """Resume a conversation a limit paused.
+
+        Returns:
+            Whether it does: not without a pause.
+        """
+        if self.paused_until is None or self.running:
+            return False
+        self._unpause()
         await self._add(Entry("notice", "Reprise après la limite d'utilisation"))
         self._start(RESUME)
+        return True
+
+    def _pause(self, until: float) -> None:
+        self.paused_until = until
+        self._directory.mkdir(parents=True, exist_ok=True)
+        (self._directory / _PAUSE).write_text(
+            json.dumps({"until": until, "model": self._turn_model}), encoding="utf8"
+        )
+
+    def _unpause(self) -> None:
+        self.paused_until = None
+        self.offered = False
+        (self._directory / _PAUSE).unlink(missing_ok=True)
+
+    def _load_pause(self) -> None:
+        """Take up the pause a previous studioz left.
+
+        One whose limit reset since is only offered.
+        """
+        try:
+            kept = json.loads((self._directory / _PAUSE).read_text(encoding="utf8"))
+            until, model = float(kept["until"]), str(kept["model"])
+        except (OSError, ValueError, TypeError, KeyError):
+            return
+        self.paused_until = until
+        self.offered = until <= time()
+        self._turn_model = model
 
     async def _turn(self, prompt: str, note: str | None) -> None:
         index = self._directory / "index"
@@ -1411,12 +1542,14 @@ class Conversation:
         """Pause the conversation until the limit that stopped its turn resets."""
         if self._limited_until is None or self._stopped:
             return
-        self.paused_until = self._limited_until
+        self._pause(self._limited_until)
         await self._add(
             Entry(
                 "notice",
-                f"En pause : l'agent reprendra seul {when(self.paused_until)}",
-                "« Arrêter » annule la reprise ; un message de votre part la remplace.",
+                f"En pause : l'agent reprendra seul {when(self._limited_until)}",
+                "« Annuler la reprise » l'en empêche ; un message de votre part la "
+                "remplace. Si studioz est fermé à ce moment-là, il vous la proposera "
+                "à sa réouverture.",
             )
         )
 
@@ -1449,7 +1582,7 @@ class Conversation:
             (self._directory / _SESSION).write_text(session, encoding="utf8")
 
     def _limited(self, info: RateLimitInfo) -> None:
-        self.account.windows = windows(info) or self.account.windows
+        self.account.saw(windows(info))
         if info.status == "rejected":
             # Unknown reset: try again in an hour.
             self._limited_until = info.resets_at or time() + 3600
@@ -1623,7 +1756,7 @@ class Conversation:
         await self._add(
             Entry("person", "\n".join(f"{q} → {answers[q]}" for q in answers))
         )
-        self.paused_until = None
+        self._unpause()
         self._start(ANSWERED)
         return True
 
@@ -1641,7 +1774,7 @@ class Conversation:
             await self._add(Entry("notice", "Question écartée"))
             return
         if self.paused_until is not None and not self.running:
-            self.paused_until = None
+            self._unpause()
             await self._add(Entry("notice", "Reprise annulée"))
             return
         if self.running:
@@ -1659,6 +1792,7 @@ class Conversation:
         await self._disconnect()
         for name in _KEPT:
             (self._directory / name).unlink(missing_ok=True)
+        self._unpause()
         self.entries = []
         self.question = None
         self._note = None
@@ -1680,7 +1814,7 @@ class Conversation:
         if not self.aside:
             return "Aucune conversation mise de côté"
         left = self.about
-        self.paused_until = None
+        self._unpause()
         await self._exchange()
         if left and left != MANY:
             await self.stay(left)
@@ -1783,6 +1917,16 @@ class Agents:
         """
         found = self._conversations.get(workspace)
         return found is not None and found.busy
+
+    def load_paused(self, workspaces: Iterable[Path]) -> None:
+        """Take up the pauses a previous studioz left in `workspaces`.
+
+        A conversation is otherwise loaded by the first page showing it, and
+        the agent is to resume on time whether a page is open or not.
+        """
+        for workspace in workspaces:
+            if (workspace / AGENT_DIR / _PAUSE).is_file():
+                self.conversation(workspace)
 
     async def stop_idle(self) -> None:
         """Stop the idle agents' processes, and resume the paused ones due."""

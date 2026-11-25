@@ -144,7 +144,12 @@ each turn (a private index, trees under `refs/studioz/`), so that "Annuler ce
 tour" puts back what the last one changed. The panel shows the account's usage
 windows and each turn's usage (its model, and its cost: Claude Code reports what
 its session spent so far, `Conversation._turn_cost`); a turn stopped by a usage limit pauses the
-conversation, which resumes by itself at the reset time. `studioz.asks` holds
+conversation, which resumes by itself at the reset time. The pause is kept
+(`pause.json`), and taken up at startup (`Agents.load_paused`); where the limit reset
+while studioz was closed, the panel offers to resume instead (`Conversation.offered`).
+The windows are kept too, in the main checkout's `.run/studioz/usage.json`, one renewed
+since being dropped (`Account`): a workflow's dialog, and a report's follow-up, warn
+when the five-hour one is nearly full (`agent.long_task_warning`). `studioz.asks` holds
 what the dialogs ask it ("Traduire avec l'agent", "Demander à l'agent de
 corriger", of resolving a conflict: prompts studioz writes from the dialog) and
 the Commit dialog's proposed message (one exchange, no tool). Its session and transcript

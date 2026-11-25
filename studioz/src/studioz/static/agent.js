@@ -19,6 +19,8 @@ if (panel) {
   const model = document.getElementById("agent-model");
   const context = document.getElementById("agent-context");
   const long = document.getElementById("agent-long");
+  // A pause whose limit reset while studioz was closed: the person decides.
+  const resume = document.getElementById("agent-resume");
   // The file the message is about (the editor's): another file than the
   // conversation's starts a new one (`Conversation.send`).
   const about = document.getElementById("agent-about");
@@ -32,6 +34,7 @@ if (panel) {
   let asking = false;
   let undoable = 0;
   let pausedUntil = "";
+  let resumeOffered = false;
   // Logged in, with a sandbox that works: the agent can take a turn.
   let ready = false;
   let aside = false;
@@ -43,10 +46,11 @@ if (panel) {
   function update() {
     panel.dataset.running = String(running);
     status.textContent = !ready ? "" : asking ? "attend votre réponse" : running ? "travaille…"
-      : pausedUntil ? `en pause jusqu'à ${pausedUntil.replace(/^le /, "")}` : "prêt";
+      : resumeOffered ? "en pause" : pausedUntil ? `en pause jusqu'à ${pausedUntil.replace(/^(le|à) /, "")}` : "prêt";
     // A question asked at the end of a turn waits without it: "Écarter" drops it.
     stop.hidden = !running && !pausedUntil && !asking;
     stop.textContent = running ? "Arrêter" : asking ? "Écarter la question" : "Annuler la reprise";
+    resume.hidden = running || !resumeOffered;
     undo.hidden = running || !undoable;
     send.disabled = running || !ready;
     message.disabled = !ready;
@@ -72,6 +76,7 @@ if (panel) {
     asking = state.asking;
     undoable = state.undoable;
     pausedUntil = state.pausedUntil;
+    resumeOffered = state.resumeOffered;
     aside = state.aside;
     model.textContent = state.model;
     context.textContent = state.context.text;
@@ -198,6 +203,8 @@ if (panel) {
       message.focus();
     }
   });
+
+  resume.querySelector("[data-agent-resume]").addEventListener("click", () => post("reprendre"));
 
   // The long conversation's hint: the same as the header's button.
   long.querySelector("[data-agent-new]").addEventListener("click", () => fresh.click());

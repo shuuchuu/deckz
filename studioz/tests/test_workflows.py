@@ -1,13 +1,13 @@
 import subprocess
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
-from time import monotonic, sleep
+from time import monotonic, sleep, time
 from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage
 from fastapi.testclient import TestClient
 from pytest import fixture
-from studioz.agent import Agents, Conversation
+from studioz.agent import Agents, Conversation, Window
 from studioz.app import Login, create_app
 
 from studioz import workflows, workspaces
@@ -581,6 +581,34 @@ def test_a_report_then_its_follow_up(
         "Rapport : .run/studioz/rapports/relire-la-formation-qa--client-abc.md"
     )
     assert conversation.entries[-2].text.startswith("Appliquer les corrections : ")
+
+
+def test_a_nearly_full_window_is_said_before_a_workflow(
+    reporting: TestClient, home: TestClient, workspace: Path
+) -> None:
+    form = "/espaces/demo/workflows/relire-la-formation-qa/formulaire"
+    workflow = workflows.declared(workspace).get("relire-la-formation-qa")
+    assert workflow is not None
+    report = workspace / workflows.start_report(workspace, workflow, "client/abc")
+    report.write_text(_REPORT, encoding="utf8")
+    dialogs = (
+        (reporting, form),
+        (reporting, "/espaces/demo/rapports/relire-la-formation-qa--client-abc"),
+        (home, "/workflows/relire-la-formation-qa/formulaire"),
+    )
+    for client, url in dialogs:
+        response = client.post(url, headers=ORIGIN)
+        assert response.status_code == 200
+        assert "usage-warning" not in response.text
+    window = Window("five_hour", 0.9, time() + 600)
+    for client, url in dialogs:
+        client.app.state.studio.agents.account.saw((window,))  # pyrefly: ignore[missing-attribute]
+        page = client.post(url, headers=ORIGIN).text
+        assert '<p class="usage-warning" role="status">La fenêtre des 5 heures' in page
+        assert "utilisée à 90 %" in page
+    # Nothing to start from a report not written yet.
+    report.unlink()
+    assert "usage-warning" not in reporting.post(dialogs[1][1], headers=ORIGIN).text
 
 
 def test_no_reports_no_panel(studio: TestClient) -> None:
