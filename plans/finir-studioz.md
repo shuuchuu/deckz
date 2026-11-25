@@ -64,8 +64,8 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1.
-- **Next:** K2. No answer from the user is needed for K2 to K4.
+- **Done:** K1, K2.
+- **Next:** K3. No answer from the user is needed for K3 and K4.
 - **Questions:** none.
 - **Answers:** none.
 
@@ -96,3 +96,18 @@ which Google refuses: `invalid_client`) and `BROWSER` set to a script that only 
 mark: `deckz sessions` on main opens it, the new code's `sessions`, `sessions --refresh`
 and `dashboard --json` don't, and `dashboard` with an old cache shows its events with the
 note. Not tried: the person's own token (it reaches their account).
+
+### K2, deckz's CI (2026-11-25)
+
+The guess was right: the test only, no leak. Reproduced in `shuuchuu/deckz-ci:latest`
+started as GitHub starts it (`docker run --entrypoint tail … -f /dev/null`, then `docker
+exec`): PID 1 is `tail`, which reaps no orphan, so the killed child stays in `/proc` as
+a zombie (`Zs`, 0 kB resident). With `--init`, the former test passes there three times
+out of three.
+
+The test now takes a zombie as gone (its state in `/proc/<pid>/stat`), and still fails in
+the container when `kill_tree` is changed to kill the parent only (the child then lives
+on, in state S with its 300 MB). `kill_tree` is unchanged.
+
+The whole suite, run there as CI does (serial `pytest`): 1435 passed, 1 skipped. Not
+seen: CI itself, until the push.

@@ -30,6 +30,16 @@ def _wait_for(condition: Callable[[], bool], seconds: float = 10) -> bool:
     return False
 
 
+def _runs(pid: int) -> bool:
+    # A killed orphan stays in `/proc` as a zombie until init reaps it, and a
+    # container's first process may not do it (GitHub's runs `tail -f /dev/null`).
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return False
+    return stat.rpartition(")")[2].split()[0] not in {"Z", "X"}
+
+
 def test_the_tree_s_memory_counts_a_child_in_its_own_session() -> None:
     parent = subprocess.Popen([sys.executable, "-c", _TREE])
     try:
@@ -42,7 +52,7 @@ def test_the_tree_s_memory_counts_a_child_in_its_own_session() -> None:
         kill_tree(parent.pid)
         parent.wait()
     assert len(members) == 2
-    assert _wait_for(lambda: not Path(f"/proc/{members[1]}").exists())
+    assert _wait_for(lambda: not _runs(members[1]))
 
 
 def test_a_watch_without_a_limit_never_stops() -> None:
