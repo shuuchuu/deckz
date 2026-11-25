@@ -3,7 +3,7 @@ from pathlib import Path
 from shutil import copytree
 from typing import Any
 
-from pytest import fixture
+from pytest import MonkeyPatch, fixture
 
 from deckz.cli import main
 from deckz.configuring.settings import DeckSettings, GlobalSettings
@@ -303,3 +303,46 @@ def test_deck_status_without_course_notes_says_so(repo: Path) -> None:
     notes = next(s for s in sections if s.key == "course-notes")
     assert notes.summary.startswith("none: fewer than half")
     assert notes.items == ()
+
+
+def test_the_decks_are_found_once_per_status(
+    repo: Path, monkeypatch: MonkeyPatch
+) -> None:
+    (repo / "content" / "about" / "about.md").write_text("changed")
+    from deckz.configuring.settings import DeckSettings
+
+    found = []
+    real = DeckSettings.from_yaml.__func__  # ty: ignore
+
+    def from_yaml(cls: Any, path: Path, **kwargs: Any) -> Any:
+        found.append(path)
+        return real(cls, path, **kwargs)
+
+    monkeypatch.setattr(DeckSettings, "from_yaml", classmethod(from_yaml))
+
+    status(_settings(repo), checks=False)
+
+    assert found
+    assert len(found) == len(set(found))
+
+
+def test_the_backlog_s_date_is_the_oldest_commit_s(
+    repo: Path, monkeypatch: MonkeyPatch
+) -> None:
+    def commit(name: str, day: str) -> None:
+        monkeypatch.setenv("GIT_COMMITTER_DATE", f"{day}T12:00:00")
+        (repo / "content" / name).write_text(day)
+        _git(repo, "add", ".")
+        _git(repo, "commit", "--quiet", "-m", f"Change {name}")
+
+    for name in ("one.md", "two.md"):
+        (repo / "content" / "en").mkdir(exist_ok=True)
+        (repo / "content" / "en" / name).write_text("en")
+    commit("one.md", "2020-02-01")
+    _git(repo, "commit", "--quiet", "--allow-empty", "-m", "Nothing")
+    commit("one.md", "2020-03-02")
+    commit("two.md", "2020-01-03")
+
+    section = translation_section(_settings(repo), set(), set())
+
+    assert "the oldest since 2020-01-03" in section.summary

@@ -120,8 +120,7 @@ Found along the way, not done (each increment's "Left" has the rest):
   ones hid the new one; the problems naming a file of your changes now come first.
 - ~~The Ctrl-C timing tests fail under load.~~ Done 2026-11-25 (`finir-studioz.md`,
   K3): a Ctrl-C could be lost.
-- deckz's messages are in English in a French UI; the lab checks read every notebook
-  again each (6 of `deckz status`'s 10 s on slides).
+- deckz's messages are in English in a French UI.
 - ~~The Commit dialog's draft is lost when the page changes.~~ Done 2026-10-18: the
   dialog keeps its draft (message, files chosen, the `Lang-sync` answer and reason)
   in the workspace's `.run/studioz/commit-draft.json` as the person types (half a
@@ -1999,8 +1998,9 @@ notes), most useful first:
   that survives a studioz restart.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
 - ~~An ordinary failing command (`grep` finding nothing) shown as "Refusé ou en
   échec".~~ Done 2026-11-25 (`finir-studioz.md`, K6).
-- `deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
-  every notebook again: read them once.
+- ~~`deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
+  every notebook again.~~ Done 2026-11-25 (`finir-studioz.md`, K7): they read each once
+  since 2026-11-19; the rest of `status` takes a third of what it took.
 - Ctrl+P finds decks, not content files nor scenes; nor recent ones first.
 - Small: a toast covers the agent's send button; the Tâches log isn't kept at its
   end; the watches and agents aren't counted in the memory item nor held under the

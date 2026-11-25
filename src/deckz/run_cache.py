@@ -1,14 +1,14 @@
 """The work the checks of one run share, each piece computed once.
 
 `deckz check`, and every caller of `ChecksRunner.findings`, runs its checks
-inside `shared_run()`. In it, a function decorated with `shared` computes its
-result once for given arguments, and hands that same object to every later
-caller: each check used to list the repository's files, find its decks, read
-its notebooks and parse its decks again. The shared functions call each other
-(the parsed decks need the decks' settings, which need the configuration
-files): a graph of preprocessing steps, each computed on demand, so a run that
-names one check, or a hook passing a few `paths`, computes only what its checks
-ask for.
+inside `shared_run()`; `deckz status` is one run, whatever its sections. In it,
+a function decorated with `shared` computes its result once for given
+arguments, and hands that same object to every later caller: each check used to
+list the repository's files, find its decks, read its notebooks and parse its
+decks again. The shared functions call each other (the parsed decks need the
+decks' settings, which need the configuration files): a graph of preprocessing
+steps, each computed on demand, so a run that names one check, or a hook
+passing a few `paths`, computes only what its checks ask for.
 
 Nothing outlives the run. Outside one, a shared function computes on every
 call, as it did before, so a long process (`deckz run --watch`, studioz's

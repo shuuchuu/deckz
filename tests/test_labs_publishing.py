@@ -3,10 +3,10 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from pytest import raises
+from pytest import MonkeyPatch, raises
 
 from deckz.exceptions import LabPublishRefusedError, RemoteError
-from deckz.labs.publishing import publish
+from deckz.labs.publishing import _published_notebooks, publish
 
 ID_PATTERN = r"[a-z0-9]+(-[a-z0-9]+)*"
 
@@ -426,3 +426,51 @@ def test_publish_command_checks_the_upstream_s_notebooks_when_they_differ(
     assert "lab-pairs: labs/notebooks/topic/demo-en.ipynb: missing" in caplog.text
     assert (stale / ".check" / "upstream" / "labs").is_dir()
     assert not _git(remote, "branch", "--list")
+
+
+def test_the_notebooks_are_read_by_a_single_git_process(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    _, work = _make_repos(tmp_path)
+    for number in range(5):
+        _write_notebook(
+            work / "labs" / "notebooks" / "topic" / f"demo-{number}-fr.ipynb",
+            f"topic-demo-{number}-fr",
+        )
+    # Two notebooks of the same content share a blob.
+    copy = work / "labs" / "notebooks" / "topic" / "copy-fr.ipynb"
+    _write_notebook(copy, "topic-demo-0-fr")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-m", "Add notebooks")
+    commands = []
+    real = subprocess.run
+
+    def run(command: list[str], **kwargs: Any) -> Any:
+        commands.append(command)
+        return real(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    with raises(LabPublishRefusedError, match="ID topic-demo-0-fr also in"):
+        _published_notebooks(
+            work,
+            work / "labs" / "notebooks",
+            id_metadata_key="shuuchuu.id",
+            id_pattern=ID_PATTERN,
+        )
+
+    assert len([c for c in commands if "cat-file" in c]) == 1
+
+
+def test_publish_refuses_a_notebook_git_can_t_read(tmp_path: Path) -> None:
+    _, work = _make_repos(tmp_path)
+    sha = _git(work, "rev-parse", "HEAD:labs/notebooks/topic/demo-fr.ipynb").strip()
+    (work / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+
+    with raises(LabPublishRefusedError, match="git can't read it"):
+        _published_notebooks(
+            work,
+            work / "labs" / "notebooks",
+            id_metadata_key="shuuchuu.id",
+            id_pattern=ID_PATTERN,
+        )

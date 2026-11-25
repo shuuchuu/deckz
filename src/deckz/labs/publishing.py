@@ -26,13 +26,17 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
+from itertools import batched
 from pathlib import Path
 
 from ..exceptions import LabPublishRefusedError
 from ..remotes import branch_tip, replace_branch
 from ..upstream import known_blobs
+from ..utils import blob_contents
+
+_BATCH = 50
 
 
 def _git(
@@ -86,6 +90,17 @@ def repository_name(git_dir: Path, remote: str) -> str:
     return match.group(1) if match else remote
 
 
+def _contents(
+    git_dir: Path, files: Iterable[tuple[str, str]]
+) -> Iterator[tuple[str, str, bytes | None]]:
+    # Each (path, blob sha) with the blob's content, read a few dozen at a time:
+    # one git process each is slow, and all of them at once weigh 100 MB on slides.
+    for batch in batched(files, _BATCH, strict=False):
+        contents = blob_contents(git_dir, (sha for _, sha in batch))
+        for path, sha in batch:
+            yield path, sha, contents[sha]
+
+
 def _published_notebooks(
     git_dir: Path,
     notebooks_dir: Path,
@@ -112,13 +127,18 @@ def _published_notebooks(
     paths: dict[str, str] = {}
     problems = []
     listing = _git(git_dir, "ls-tree", "-r", source, "--", notebooks_rel)
+    files = []
     for line in listing.splitlines():
         info, path = line.split("\t", 1)
-        sha = info.split()[2]
-        if not path.endswith(".ipynb"):
+        if path.endswith(".ipynb"):
+            files.append((path, info.split()[2]))
+        else:
             problems.append(f"not a notebook: {path}")
+    for path, sha, content in _contents(git_dir, files):
+        if content is None:
+            problems.append(f"git can't read it (see `git fsck`): {path}")
             continue
-        notebook = json.loads(_git(git_dir, "cat-file", "blob", sha))
+        notebook = json.loads(content)
         problems += [
             f"looks like a credential, in {path}: {finding}"
             for finding in find_secrets(notebook, not_secrets)

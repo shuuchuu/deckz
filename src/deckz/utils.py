@@ -538,6 +538,45 @@ def repo_files(git_dir: Path) -> tuple[str, ...]:
     )
 
 
+def blob_contents(git_dir: Path, shas: Iterable[str]) -> dict[str, bytes | None]:
+    """The contents of several blobs, read by a single git process.
+
+    Args:
+        git_dir: The repository.
+        shas: The blobs, by their full sha.
+
+    Returns:
+        Each blob's content, by sha: None for one git can't read, or that is \
+        another kind of object.
+    """
+    import subprocess
+
+    wanted = list(dict.fromkeys(shas))
+    if not wanted:
+        return {}
+    result = subprocess.run(
+        ["git", "-C", str(git_dir), "cat-file", "--batch"],
+        input=("\n".join(wanted) + "\n").encode(),
+        capture_output=True,
+        check=False,
+    )
+    found: dict[str, bytes | None] = dict.fromkeys(wanted)
+    out, position = result.stdout, 0
+    for sha in wanted:
+        end = out.find(b"\n", position)
+        if end < 0:
+            break
+        header = out[position:end].split()
+        position = end + 1
+        if len(header) == 3 and header[1] == b"blob":
+            size = int(header[2])
+            found[sha] = out[position : position + size]
+            position += size + 1
+        elif len(header) == 3:  # Another kind of object: skip its content.
+            position += int(header[2]) + 1
+    return found
+
+
 def section_files(content_dirs: Iterator[Path]) -> Iterator[Path]:
     for content_dir in content_dirs:
         yield from content_dir.rglob("*.yml")

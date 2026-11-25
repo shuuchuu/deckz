@@ -46,7 +46,8 @@ def status(
             date's commit) instead of the upstream's merge base
         fetch: Fetch the labs and videos remotes first, instead of
             comparing with them as last fetched
-        checks: Run the content checks (about 15 s on a large repository)
+        checks: Run the content checks (most of the time: up to a minute on a
+            large repository)
         decks: Compare the built PDFs of the decks your changes reach with
             their content (several seconds when a change reaches many)
         json: Print one JSON object instead

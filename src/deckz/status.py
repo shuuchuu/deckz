@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .run_cache import shared_run
+
 if TYPE_CHECKING:
     from .analyzing.i18n_stale import StaleFile
     from .components.checks import Finding
@@ -153,8 +155,10 @@ def checks_section(
     return StatusSection("Checks", summary, _capped(items))
 
 
-def _commit_date(git_dir: Path, sha: str) -> str:
-    return _git(git_dir, "show", "-s", "--format=%cs", sha) or "?"
+def _commit_date(git_dir: Path, *shas: str) -> str:
+    # The oldest commit's date.
+    dates = _git(git_dir, "show", "-s", "--format=%cs", *dict.fromkeys(shas))
+    return min((dates or "?").split())
 
 
 def _stale_item(stale: "StaleFile") -> StatusItem:
@@ -240,6 +244,7 @@ def translation_section(
 
     git_dir = settings.paths.git_dir
     gaps = english_gap_items(settings, decks)
+    pairs = lang_pairs(settings)
     # A new French file of a deck is a gap, said once.
     gap_paths = {path for path, _ in gaps}
     items = [
@@ -249,18 +254,15 @@ def translation_section(
             "port the change, or commit it: it stays in `deckz i18n stale` "
             "until ported",
         )
-        for change in one_sided(uncommitted, lang_pairs(settings))
+        for change in one_sided(uncommitted, pairs)
         if str(change.changed_path) not in gap_paths
     ]
     items += [item for _, item in gaps]
-    every = stale_files(settings)
+    every = stale_files(settings, pairs=pairs)
     yours = [stale for stale in every if str(stale.path) in changed]
     items += [_stale_item(stale) for stale in yours]
     if every:
-        oldest = min(
-            (_commit_date(git_dir, stale.commits[0].sha) for stale in every),
-            default="?",
-        )
+        oldest = _commit_date(git_dir, *(stale.commits[0].sha for stale in every))
         backlog = (
             f"{_count(len(every), 'file')} in the repository waiting for a port, "
             "the oldest "
@@ -840,6 +842,7 @@ def _deck_course_notes_section(settings: "DeckSettings") -> StatusSection:
     return StatusSection("Course notes", summary, _capped(items))
 
 
+@shared_run()
 def status(
     settings: "GlobalSettings",
     *,
@@ -942,6 +945,7 @@ def _built_items(settings: "DeckSettings") -> list[StatusItem]:
     return items
 
 
+@shared_run()
 def deck_status(
     settings: "DeckSettings", *, checks: bool = True, decks: bool = True
 ) -> tuple[str, list[StatusSection]]:

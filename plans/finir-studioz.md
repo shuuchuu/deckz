@@ -63,8 +63,9 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3, K4, K5, K6.
-- **Next:** K7, then K8. No answer from the user is needed for K7, nor for the rest of K8.
+- **Done:** K1, K2, K3, K4, K5, K6, K7.
+- **Next:** K8 (as many of its items as fit, one commit each), then K9. No answer is needed
+  but for the `--max-price` item.
 - **Questions:**
   1. (blocks one item of K8 only.) The price of a GPU may rise between studioz's modal,
      where the person accepts it, and the machine's start. Should the run then be refused,
@@ -239,3 +240,34 @@ missing descriptions: it takes a longer conversation.
 
 **Left:** Claude Code's own words ("File does not exist") stay in English; the entries of
 a transcript kept from before stay as they were.
+
+### K7, `deckz status` reading every notebook once (2026-11-25)
+
+**Measured first:** the 6 seconds are gone. Each of slides' 368 notebooks is parsed three
+times in a `deckz status` (the checks' shared read, `lab-format`'s own copy, the published
+version from git), under 2 s of CPU in all. But `status` had grown to a minute, 40 s of
+it without any check, under this machine's load (other sessions, load average 10 to 20):
+
+- the fr/en history, one pygit2 diff per commit: 11 s for 1,657 commits. Now one `git
+  diff-tree --stdin`, the order of the commits still pygit2's;
+- one `git show` per stale file (383) for the backlog's oldest date: now one;
+- one `git cat-file` per published notebook (368): now `cat-file --batch`, 50 at a time
+  (all at once weighed 100 MB), through `utils.blob_contents`, which `review` had;
+- the fr/en pairs found twice and the decks several times: found once, `status` and
+  `deck_status` being one `shared_run`, their checks included.
+
+CPU time (user), old then new code, a shared content file changed, slides of today:
+`status --no-decks --no-checks` 31.4 then 11.5 s; the Fortinet deck's `--no-checks` 15.6
+then 2.7 s; `status --no-decks` (studioz's) 132 then 91 s. Wall: 39 then 13 s, 16 then 3,
+81 then 43, the load not being the same. The three JSON outputs are identical, byte for
+byte, as are `stale_files` (every stale file and its commits) and the published IDs.
+`deckz i18n stale` and `deckz labs publish` use the same code. A notebook git can't read
+now refuses the publication by its path, instead of a `CalledProcessError`.
+
+Tests: a root, empty, renaming, deleting and merge commit, accented names; a single git
+process for the history and for the notebooks; the unreadable one; the decks found once;
+the oldest date. The whole suite: 1464 passed, 1 skipped.
+
+**Left:** the checks are now most of it (slides' `python`, a type checker, about 27 s of
+wall and 43 of CPU); `affected_decks` reads every deck's files again (7 s); `find_secrets`
+runs on the published notebooks and, in `lab-secrets`, on the working tree's (1 s each).

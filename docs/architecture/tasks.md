@@ -56,6 +56,12 @@ decks; studioz shows only the keys it knows. The `course-notes` section (only wi
 a course notes directory) is too: it parses each deck once more, and looks up both
 languages' chapters.
 
+A `status` is one `shared_run` (`run_cache`): its sections and its checks find the
+decks, read the notebooks and parse the decks once. What it reads from git (the
+history of the fr/en pairs, the published notebooks) comes from a few git processes
+(`diff-tree --stdin`, `cat-file --batch` through `utils.blob_contents`), not one per
+commit or per notebook.
+
 ## `dashboard`
 
 | | |

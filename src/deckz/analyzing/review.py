@@ -72,6 +72,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Literal
 
 from ..exceptions import ReviewError
+from ..utils import blob_contents
 
 if TYPE_CHECKING:
     from ..configuring.settings import DeckSettings, GlobalSettings, ReviewRule
@@ -498,34 +499,6 @@ def blobs(git_dir: Path, paths: Iterable[str]) -> dict[str, str]:
         msg = f"`git hash-object` failed in {git_dir}"
         raise ReviewError(msg)
     return dict(zip(existing, out.split(), strict=True))
-
-
-def _contents(git_dir: Path, shas: Iterable[str]) -> dict[str, bytes | None]:
-    # The content of each blob, None if it's not in the repository's objects.
-    wanted = list(dict.fromkeys(shas))
-    if not wanted:
-        return {}
-    result = subprocess.run(
-        ["git", "-C", str(git_dir), "cat-file", "--batch"],
-        input=("\n".join(wanted) + "\n").encode(),
-        capture_output=True,
-        check=False,
-    )
-    found: dict[str, bytes | None] = dict.fromkeys(wanted)
-    out, position = result.stdout, 0
-    for sha in wanted:
-        end = out.find(b"\n", position)
-        if end < 0:
-            break
-        header = out[position:end].split()
-        position = end + 1
-        if len(header) == 3 and header[1] == b"blob":
-            size = int(header[2])
-            found[sha] = out[position : position + size]
-            position += size + 1
-        elif len(header) == 3:  # Another kind of object: skip its content.
-            position += int(header[2]) + 1
-    return found
 
 
 def _head(git_dir: Path) -> str:
@@ -1109,7 +1082,7 @@ def review_files(
         for path in paths
         if path in index and path in current and current[path] != index[path][0].blob
     }
-    old = _contents(git_dir, stale.values())
+    old = blob_contents(git_dir, stale.values())
     found = []
     for path in paths:
         absolute = git_dir / path
@@ -1622,7 +1595,7 @@ def diff(
     chosen = {path: blob for path, blob in recorded.items() if path in wanted}
     current = blobs(git_dir, chosen)
     changed = {path: blob for path, blob in chosen.items() if current.get(path) != blob}
-    old = _contents(git_dir, changed.values())
+    old = blob_contents(git_dir, changed.values())
     found = []
     for path, blob in changed.items():
         if path not in current:
