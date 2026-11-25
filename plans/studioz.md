@@ -20,12 +20,14 @@ afternoon; its increments 1 (the model), 2 (a new conversation for a new file), 
 are done, and 6 (a smaller prefix) and 7 (no agent outside its sandbox), both
 2026-10-23, and 8 (staying in a long conversation, 2026-11-08). Phase 7's increments 1 (logging in, and errors naming their fix), 2
 (links in new tabs), 3 (the slide in view) and 4 (the PDF's outline) are done.
-**Next:** phase 8 (planned 2026-10-23 after a publish from a stale workspace
-rolled the labs back, its decisions taken the same day; its 5 increments done,
-what's left is in each one's **Left**), phase 7's "Also left" (start with "Starting phase 7" below), phase 6's
-increment 5
-(the colleague's next afternoon measured), "Then, with the colleague" (below
-phase 5), and the open items. A GPU pass rents a machine that costs money: never
+Phase 8 (what you publish no longer depends on where you click) was planned on
+2026-10-23 after a publish from a stale workspace rolled the labs back; its 5 increments
+are done, what's left is in each one's **Left**. Phase 7's "Also left" and the open items
+that needed nobody were closed on 2026-11-25 (`archive/finir-studioz.md`, K1 to K9).
+**Next:** what needs a person, phase 6's increment 5 (the colleague's next afternoon
+measured), "Then, with the colleague" (below phase 5), a real GPU pass from studioz, and
+the answer to "A GPU whose price rises" (first of "Open items"); then the open items.
+A GPU pass rents a machine that costs money: never
 start one without the user saying so. `git log
 origin/main..main` in
 `../deckz`, and in `../slides` for its `uv.lock`, lists what isn't pushed. Push and
@@ -107,6 +109,37 @@ yielding the SDK's own message objects; nothing in them touches the network.
 
 Found along the way, not done (each increment's "Left" has the rest):
 
+- **A GPU whose price rises** (a question, asked 2026-11-25, no answer yet). The price of
+  a GPU may rise between studioz's modal, where the person accepts it, and the machine's
+  start (seen once: $0.134 then $0.191 an hour, phase 5, increment 5). Should the pass
+  then be refused, naming the new price, or go on and only say so? Recommendation:
+  refuse, through a `deckz labs gpu pass --max-price` off by default, which studioz sets
+  to the price it showed; in a terminal nothing changes.
+- **Left by `archive/finir-studioz.md`** (2026-11-25; its "Log" has the details):
+  - *Seen only by the user:* deckz's CI green after the push (K2); `deckz sessions` with
+    their own expired Google token (K1); a real `deckz upload --reserve` (K4); a real
+    usage limit, and the warning before a workflow on an account that reports its
+    five-hour window (K5); a refusal by the repository's hooks or by Claude Code, and
+    whether the agent now describes each command, in a longer conversation (K6).
+  - *Bugs:* a deck's watch stops when a file it found is gone as it starts watching
+    (`watchfiles` raises `FileNotFoundError`; studioz starts the watch again, a
+    terminal's `deckz run --watch` ends): `pipelines.watch` could try again (K8). A GPU
+    pass stopped in its first second may go on until studioz's 300 s grace ends, since
+    Python swallows a Ctrl-C raised while it imports; a second Ctrl-C would cut short a
+    machine's destruction (K8). A Ctrl-C still waits for the Typst figures and manim
+    renders already running (K3).
+  - *studioz:* a question left by an Opus workflow and answered after a restart goes on
+    with studioz's model (K5); a nearly full week doesn't warn, as it would on every
+    workflow for days (K5); Claude Code's own failure messages stay in English (K6); the
+    Problèmes and Modifications panels open a file on a deck's page only, though the
+    workspace's page has an editor now (K8); watches, baselines' builds and agents are
+    never held under the memory threshold ("Machine load"). Not looked at in a browser: a
+    baseline's build in the memory dialog, the Plan of a deck whose frames come before
+    any heading (K8).
+  - *`deckz status`:* the checks are most of its time (slides' `python`, a type checker,
+    27 s of wall), `affected_decks` reads every deck's files again (7 s), and
+    `find_secrets` runs on the published notebooks, then on the working tree's (1 s each)
+    (K7).
 - ~~A broken Jinja tag (`{{ x`) passes `deckz check`~~ Done 2026-10-18: deckz's
   `jinja-syntax` check parses every content file (shared and deck-local) with the
   repository's own Jinja environment and checks its filter and test names (parsing,
@@ -118,7 +151,7 @@ Found along the way, not done (each increment's "Left" has the rest):
   editor on the line; put back, the problem went within 28 s. Found on the way:
   `deckz status` keeps 15 check problems, in check order, so 123 old `lab-format`
   ones hid the new one; the problems naming a file of your changes now come first.
-- ~~The Ctrl-C timing tests fail under load.~~ Done 2026-11-25 (`finir-studioz.md`,
+- ~~The Ctrl-C timing tests fail under load.~~ Done 2026-11-25 (`archive/finir-studioz.md`,
   K3): a Ctrl-C could be lost.
 - deckz's messages are in English in a French UI.
 - ~~The Commit dialog's draft is lost when the page changes.~~ Done 2026-10-18: the
@@ -137,16 +170,11 @@ Found along the way, not done (each increment's "Left" has the rest):
   `claude-agent-sdk`); each workspace's own `uv.lock` follows when it syncs.
 - ~~The agent sometimes writes its commands' descriptions in English; a command failing
   for an ordinary reason shows as "Refusé ou en échec".~~ Done 2026-11-25
-  (`finir-studioz.md`, K6).
-- `test_interrupt_does_not_wait_for_running_compilations` (above) failed a
-  second time during phase 3, in the pre-commit hook; it passes alone. On
-  2026-10-15 it failed again in the hook, with `test_cli_typst.py::
-  test_ctrl_c_stops_the_build_at_once` (its build not stopped within 20 s): both
-  passed alone and on the next run.
+  (`archive/finir-studioz.md`, K6).
 - ~~A limit pause doesn't survive a studioz restart; no warning before a long task when
-  a usage window is nearly full.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
+  a usage window is nearly full.~~ Done 2026-11-25 (`archive/finir-studioz.md`, K5).
 - ~~The upload dialog says nothing of the PDFs `deckz upload` refuses for their Drive
-  link (`unlinked`, `unbuilt`).~~ Done 2026-11-25 (`finir-studioz.md`, K4).
+  link (`unlinked`, `unbuilt`).~~ Done 2026-11-25 (`archive/finir-studioz.md`, K4).
 - ~~The sandbox fails on the colleague's machine~~ Done 2026-10-23: phase 6,
   increment 7. The colleague fixed AppArmor on their machine the same day, with
   Claude's help: the README's profile, the same to the line, installed by hand in a
@@ -167,7 +195,8 @@ and `studioz/CLAUDE.md` updated, committed in the worktree, `ListAgents` checked
 slides sessions (tell them only of a change in what deckz does), `../deckz`
 fast-forwarded, and the worktree and the workspace removed. The user pushes.
 
-Increments 1 to 4 are done (their entries under phase 7); next is its "Also left".
+Increments 1 to 4 are done (their entries under phase 7), and its "Also left" but two
+small items, now in "Open items".
 Logging in on a scratch
 `CLAUDE_CONFIG_DIR` (empty) never touches the person's own login; a model that
 doesn't exist (`studioz --model claude-nonexistent-9`) and a bogus session id in a
@@ -1964,7 +1993,7 @@ the first one first, since it stops a newcomer before anything else works.
    `undefined`); it now compares the JSON. **Left:** ~~the person can't drop the slide
    from a message (VS Code's chat lets one untick the current file); a title shows
    Typst's markup as the build recorded it (`*Skills*\ :`), which the agent reads
-   well but the line shows raw.~~ Done 2026-11-25 (`finir-studioz.md`, K8).
+   well but the line shows raw.~~ Done 2026-11-25 (`archive/finir-studioz.md`, K8).
 4. **The PDF's bookmarks**: done 2026-10-23. **Found:** Typst's outline has the
    deck's parts, sections and subsections, not its frames (`mutool show … outline`
    on the Fortinet handout: 20 entries on 3 levels, "Informations sur la formation"
@@ -1989,25 +2018,25 @@ the first one first, since it stops a newcomer before anything else works.
    it like the deck tree's folders). **Left:** ~~the frames themselves aren't in the
    tree (the build's `/cadres` has them, with their files: a third level of frames
    under each section would make the Plan a table of contents of the slides).~~ Done
-   2026-11-25 (`finir-studioz.md`, K8).
+   2026-11-25 (`archive/finir-studioz.md`, K8).
 
 **Also left** (from the review of what's open, 2026-10-21; not the colleague's
 notes), most useful first:
 - ~~The timing tests (the agent's question, deckz's two Ctrl-C ones).~~ Done
-  2026-11-25 (`finir-studioz.md`, K3).
+  2026-11-25 (`archive/finir-studioz.md`, K3).
 - ~~A warning before a workflow when the five-hour window is nearly full; a limit pause
-  that survives a studioz restart.~~ Done 2026-11-25 (`finir-studioz.md`, K5).
+  that survives a studioz restart.~~ Done 2026-11-25 (`archive/finir-studioz.md`, K5).
 - ~~An ordinary failing command (`grep` finding nothing) shown as "Refusé ou en
-  échec".~~ Done 2026-11-25 (`finir-studioz.md`, K6).
+  échec".~~ Done 2026-11-25 (`archive/finir-studioz.md`, K6).
 - ~~`deckz status` takes about 10 s on slides, 6 of them the lab checks each reading
-  every notebook again.~~ Done 2026-11-25 (`finir-studioz.md`, K7): they read each once
+  every notebook again.~~ Done 2026-11-25 (`archive/finir-studioz.md`, K7): they read each once
   since 2026-11-19; the rest of `status` takes a third of what it took.
 - ~~Ctrl+P finds decks, not content files nor scenes; nor recent ones first.~~ Done
-  2026-11-25 (`finir-studioz.md`, K8).
+  2026-11-25 (`archive/finir-studioz.md`, K8).
 - Small: ~~a toast covers the agent's send button; the Tâches log isn't kept at its
   end; the watches and agents aren't counted in the memory item~~ (done 2026-11-25,
-  `finir-studioz.md`, K8) nor held under the threshold; a GPU pass's estimate may change
-  before the machine starts (say so, or a `--max-price`: asked in `finir-studioz.md`).
+  `archive/finir-studioz.md`, K8) nor held under the threshold; a GPU pass's estimate may
+  change before the machine starts (both: "Open items").
 
 ### Phase 8: what you publish no longer depends on where you click (planned 2026-10-23)
 
@@ -2302,7 +2331,7 @@ phase 7".
   second started by "Lancer quand même" and built; at 3 GiB, the item plain (6.4 GiB
   available of 15.3). **Left:** the watches, the baselines' builds and the agents
   aren't jobs and never wait; ~~what takes the memory isn't shown (each workspace's
-  watch and agent)~~ (done 2026-11-25: the item's dialog, `finir-studioz.md`, K8).
+  watch and agent)~~ (done 2026-11-25: the item's dialog, `archive/finir-studioz.md`, K8).
 - **Long-lived workspaces drift.** A workspace kept for weeks diverges from the
   upstream branch and conflicts at Sync. studioz shows how far behind it is and
   offers the update early; the agent helps with conflicts, but the person sees the

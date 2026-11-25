@@ -63,16 +63,9 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 ## State
 
-- **Done:** K1, K2, K3, K4, K5, K6, K7, K8 but its `--max-price` item.
-- **Next:** K9. If question 1 is still unanswered, its item goes to `studioz.md` with the
-  other remains; if it's answered, the item comes first.
-- **Questions:**
-  1. (blocks K8's last item only.) The price of a GPU may rise between studioz's modal,
-     where the person accepts it, and the machine's start. Should the run then be refused,
-     naming the new price, or go on and only say so? Recommendation: refuse, through a
-     `deckz labs gpu pass --max-price` off by default, which studioz sets to the price it
-     showed; in a terminal nothing changes.
-- **Answers:** none.
+- **Closed 2026-11-25:** K1 to K9 done, but K8's `--max-price`, which waits for an answer.
+- **Question 1**, unanswered (the price of a GPU that rises between studioz's modal and the
+  machine's start), and every block's **Left** are now in `../studioz.md`, "Open items".
 
 ## Log
 
@@ -318,3 +311,10 @@ workspace's page has an editor now, which they don't use).
 
 In the history, `8c612f1` and the next ones have some CSS rules a few lines off (staged by
 hunk); the last commit puts them in place.
+
+### K9, close (2026-11-25)
+
+No answer to question 1, so its item goes with the remains: `../studioz.md`, "Open items",
+has the question first, then what each block left, by who or what it needs. Its resume
+section names what's next (all of it needs a person first), and the old entry on the
+Ctrl-C test, fixed by K3, is gone. No code changed.
