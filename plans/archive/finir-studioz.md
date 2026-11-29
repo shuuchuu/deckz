@@ -65,7 +65,7 @@ K1 to K3 come before the rest; K4 to K8 are what's cut first if Ultra ends befor
 
 - **Closed 2026-11-25:** K1 to K9 done, but K8's `--max-price`, which waits for an answer.
 - **Question 1**, unanswered (the price of a GPU that rises between studioz's modal and the
-  machine's start), and every block's **Left** are now in `../studioz.md`, "Open items".
+  machine's start), and every block's **Left** are now in `studioz.md`, "Open items".
 
 ## Log
 
@@ -314,7 +314,7 @@ hunk); the last commit puts them in place.
 
 ### K9, close (2026-11-25)
 
-No answer to question 1, so its item goes with the remains: `../studioz.md`, "Open items",
+No answer to question 1, so its item goes with the remains: `studioz.md`, "Open items",
 has the question first, then what each block left, by who or what it needs. Its resume
 section names what's next (all of it needs a person first), and the old entry on the
 Ctrl-C test, fixed by K3, is gone. No code changed.

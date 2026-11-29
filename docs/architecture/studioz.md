@@ -63,4 +63,5 @@ too:
 The repository is one uv workspace (`[tool.uv.workspace]`, a deliberate divergence
 from the Copier template): one `uv.lock`, studioz depends on deckz `{ workspace = true }`,
 pinned to the same version, the `dev` group installs it for the tests, and both are
-released together. `plans/studioz.md` is studioz's plan, with what is done.
+released together. `plans/archive/studioz.md` is the plan studioz was built from, with
+what was done; `plans/studioz-reste.md`, what is still open.

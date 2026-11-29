@@ -16,7 +16,7 @@ xelatex here): exit 0, the path on stdout, both warnings on stderr.
 Then, the same day:
 
 - **studioz's workspaces** follow: `Created.ready` is `not incomplete(setup,
-  shared=False)` (`plans/studioz.md`, phase 8, increment 6).
+  shared=False)` (`plans/archive/studioz.md`, phase 8, increment 6).
 - **`setup --check` and steps without `creates`**: a step can declare `check`, a
   command exiting 0 when it's done (`SetupStep.check`); then it's skipped, as with
   `creates` (both must hold when both are given), and `--check` reports it ok. A step

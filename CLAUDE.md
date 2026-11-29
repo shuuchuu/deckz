@@ -98,8 +98,12 @@ The rules that shape every change:
 - **Plugins** from the managed repository load only through `load_hook`. What the
   managed repository imports from deckz is its public API (`plugins.md`).
 - **studioz** runs the workspace's own `deckz` and imports only read-only APIs. A
-  rule it needs goes into deckz. Its own architecture is in `studioz/CLAUDE.md`, and
-  its plan in `plans/studioz.md`.
+  rule it needs goes into deckz. Its own architecture is in `studioz/CLAUDE.md`, the
+  plan it was built from in `plans/archive/studioz.md`, what is still open in
+  `plans/studioz-reste.md`. slides depends on studioz (editable): a new studioz
+  dependency makes slides' `uv.lock` stale, so merge such a change with a `uv lock`
+  committed in slides at once. The untracked `.claude/` here is the user's frontend
+  plugin install: kept, never committed.
 
 Keep `docs/architecture/` up to date in the same change as the code. A change that
 adds, moves or removes a module (its layer, in the contract and the diagram), adds a

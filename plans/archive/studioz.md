@@ -24,15 +24,14 @@ Phase 8 (what you publish no longer depends on where you click) was planned on
 2026-10-23 after a publish from a stale workspace rolled the labs back; its 5 increments
 are done, what's left is in each one's **Left**. Phase 7's "Also left" and the open items
 that needed nobody were closed on 2026-11-25 (`archive/finir-studioz.md`, K1 to K9).
-**Next:** what needs a person, phase 6's increment 5 (the colleague's next afternoon
-measured), "Then, with the colleague" (below phase 5) and a real GPU pass from studioz;
-then the open items. "A GPU whose price rises" was done on 2026-11-25 (`--max-price`;
-not seen in a real pass yet).
-A GPU pass rents a machine that costs money: never
-start one without the user saying so. `git log
-origin/main..main` in
-`../deckz`, and in `../slides` for its `uv.lock`, lists what isn't pushed. Push and
-release are the user's call.
+"A GPU whose price rises" was done on 2026-11-25 (`--max-price`; not seen in a real
+pass yet).
+
+**Closed on 2026-11-29**, by the user: the work with the colleague is dropped (the
+week's acceptance test, "Then, with the colleague", and phase 6's increment 5, their
+next afternoon measured). What was still open (a real GPU pass from studioz, the "Open
+items", the phases' **Left**) went to `plans/studioz-reste.md`, one line each, pointing
+back here.
 
 ### Code map
 
@@ -1693,7 +1692,8 @@ job's "Arrêter…" still stops it).
 
 The acceptance test the operability plan already plans, extended: the colleague does a
 week's real tasks through studioz, and every time they get stuck becomes a fix in
-deckz, a skill, or studioz, in that order of preference.
+deckz, a skill, or studioz, in that order of preference. **Dropped** on 2026-11-29 by
+the user.
 
 ### Phase 6: the agent's usage (planned 2026-10-21)
 
@@ -1834,7 +1834,9 @@ Each increment is usable on its own, in this order:
    and "the content file's folder, not the file", 10 calls, 465 k, 0.20 $, 101 s,
    no `_lib.typ` read, one model figure read, built right the first time. One run
    each: indicative.
-5. **Measured again.** The colleague's next afternoon of the same kind, measured the
+5. **Measured again** (**dropped** on 2026-11-29 by the user, with the colleague's
+   week; what it would have decided is in `plans/studioz-reste.md`). The colleague's next
+   afternoon of the same kind, measured the
    same way: tokens per message, context at the end, model. Then decide on what is
    left: a `deckz` command giving a content file's rendered pages as PNGs (build,
    find the pages from the build's markers, convert) would save the page hunting, a
