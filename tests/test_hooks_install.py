@@ -617,10 +617,26 @@ def test_ci_workflow_runs_the_labs_on_sundays_only_when_asked() -> None:
         "uv pip install --python ../labs-venv/bin/python --index-strategy "
         "unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu "
         "-r labs/requirements.txt 'lightning>=2'",
+        "# The room the notebooks have: a full disk fails their data",
+        "# fetches (git exits with 128) and their runner (Python, 120).",
+        "df -h .",
         "uv run deckz labs check --python ../labs-venv/bin/python --timeout 900 "
         "--smoke --deprecations labs/notebooks/a labs/notebooks/b/demo-fr.ipynb",
     ]
     assert "Report the problems in an issue" not in steps
+    # On the labs' days, a hosted runner's tool cache is emptied before setup-uv
+    # installs uv there.
+    names = [s["name"] for s in quiet["jobs"]["check"]["steps"]]
+    assert names.index("Make room for the labs") + 1 == names.index("Install uv")
+    room = steps["Make room for the labs"]
+    assert room["if"] == step["if"].removesuffix(" && !cancelled()") + (
+        " && runner.environment == 'github-hosted'"
+    )
+    assert (
+        'find "$RUNNER_TOOL_CACHE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
+        in room["run"]
+    )
+    subprocess.run(["sh", "-n"], input=room["run"], text=True, check=True)
 
     reporting = yaml.safe_load(ci_workflow(CiSettings(labs=labs, report_to=("me",))))
     steps = {s["name"]: s for s in reporting["jobs"]["check"]["steps"]}
@@ -628,6 +644,8 @@ def test_ci_workflow_runs_the_labs_on_sundays_only_when_asked() -> None:
     assert "> labs-install.txt 2>&1; then" in run
     assert "tail -n 60 labs-install.txt >> ../deckz-reports/labs.txt" in run
     assert "mv labs.txt ../deckz-reports/" in run
+    # A nearly full disk is named in the report: it, not the notebooks, failed them.
+    assert "Less than 1 GB of disk left once they ran" in run
     assert "Report the problems in an issue" in steps
     # The step's script parses.
     subprocess.run(["sh", "-n"], input=run, text=True, check=True)

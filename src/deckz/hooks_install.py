@@ -336,6 +336,12 @@ _UV_CACHE = ".uv-cache"
 to the checkout, as the labs' environment and the reports are."""
 LABS_VENV = "../labs-venv"
 """The labs' own environment, next to the checkout as the reports are."""
+_LABS_DISK = (
+    "Less than 1 GB of disk left once they ran: a full disk fails a notebook's "
+    "data fetch (git exits with 128) or its runner (Python, 120), not its code. "
+    "Make room in the workflow before changing the notebooks."
+)
+"""What the labs' report ends with when the disk was nearly full."""
 
 
 def labs_check_command(labs: "CiLabsSettings", python: str = "") -> str:
@@ -398,6 +404,25 @@ def _checks_run(
           }}"""
 
 
+def _room_step(ci: "CiSettings", dispatched: str) -> str:
+    # The labs' libraries and data fill a hosted runner's disk: its tool
+    # cache, mounted in the container, holds toolchains this job never uses.
+    if ci.labs is None:
+        return ""
+    hosted = "runner.environment == 'github-hosted'"
+    return f"""
+      # On the labs' days, a hosted runner's tool cache (other languages'
+      # toolchains, several GB) is emptied for their libraries and the data
+      # their notebooks fetch: before setup-uv puts uv there.
+      - name: Make room for the labs
+        if: (github.event.schedule == '{_WEEKLY_CRON}' || {dispatched}) && {hosted}
+        run: |
+          df -h .
+          find "$RUNNER_TOOL_CACHE" -mindepth 1 -maxdepth 1 -exec rm -rf {{}} +
+          df -h .
+"""
+
+
 def _labs_step(ci: "CiSettings", dispatched: str) -> str:
     # Every Sunday, the labs `ci.labs` names, in an environment made anew.
     labs = ci.labs
@@ -417,7 +442,14 @@ def _labs_step(ci: "CiSettings", dispatched: str) -> str:
             tail -n 60 labs-install.txt >> {_REPORTS}/labs.txt
             cat {_REPORTS}/labs.txt; exit 1
           fi
+          # The room the notebooks have: a full disk fails their data
+          # fetches (git exits with 128) and their runner (Python, 120).
+          df -h .
           {check} > labs.txt && cat labs.txt || {{
+            {{ echo; df -h .; }} >> labs.txt
+            if [ "$(df -Pk . | awk 'NR == 2 {{print $4}}')" -lt 1048576 ]; then
+              echo "{_LABS_DISK}" >> labs.txt
+            fi
             cat labs.txt; mkdir -p {_REPORTS}; mv labs.txt {_REPORTS}/; exit 1
           }}"""
     else:
@@ -426,6 +458,9 @@ def _labs_step(ci: "CiSettings", dispatched: str) -> str:
           df -h .
           {venv}
           {install}
+          # The room the notebooks have: a full disk fails their data
+          # fetches (git exits with 128) and their runner (Python, 120).
+          df -h .
           {check}"""
     return f"""
       # The labs, with their libraries' latest versions the requirements
@@ -634,6 +669,7 @@ jobs:
       - name: Trust the checkouts
         run: git config --global --add safe.directory "*"
 
+{_room_step(ci, dispatched)}
       # uv's cache in the workspace, where the environments are: setup-uv's
       # default, the runner's temporary directory, is another mount in a
       # container, which uv can't hardlink from: every package then takes
