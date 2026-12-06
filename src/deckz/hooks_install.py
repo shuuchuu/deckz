@@ -668,7 +668,6 @@ jobs:
       # git refuses to read them until told they're safe.
       - name: Trust the checkouts
         run: git config --global --add safe.directory "*"
-
 {_room_step(ci, dispatched)}
       # uv's cache in the workspace, where the environments are: setup-uv's
       # default, the runner's temporary directory, is another mount in a
