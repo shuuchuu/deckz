@@ -1,7 +1,7 @@
 {#- The page inside a notebook's frame (served sandboxed, `notebooks.
     frame_headers`): the notebook's cells, or (`changes`) its changes since
     the last commit, each changed cell before and after. MathJax typesets the
-    math of what has `tex2jax_process` (Markdown), never code nor outputs. -#}
+    math of what has `mathjax_process` (Markdown), never code nor outputs. -#}
 {%- macro outputs(cell) -%}
 {% set shown = cell.shown_outputs %}
 {% if shown %}<div class="outputs">{% for output in shown %}{{ output }}{% endfor %}</div>{% endif %}
@@ -15,7 +15,7 @@
   <div class="input">{{ prompt(cell) }}<pre class="source highlight">{{ cell.html }}</pre></div>
   {{ outputs(cell) }}
   {% elif cell.kind == "markdown" %}
-  <div class="markdown tex2jax_process">{{ cell.html }}</div>
+  <div class="markdown mathjax_process">{{ cell.html }}</div>
   {% else %}
   <pre class="source raw">{{ cell.html }}</pre>
   {% endif %}
@@ -42,7 +42,7 @@
 <script src="/static/notebook.js"></script>
 <script src="/static/vendor/mathjax/tex-svg-full.js" async></script>
 </head>
-<body class="tex2jax_ignore{% if changes is defined %} comparing{% endif %}">
+<body class="mathjax_ignore{% if changes is defined %} comparing{% endif %}">
 {% if changes is defined %}
   {% set differing = changes | rejectattr("kind", "equalto", "same") | list %}
   {% if new %}<p class="banner">Nouveau notebook : le dernier commit ne l'a pas, toutes ses cellules sont ajoutées.</p>

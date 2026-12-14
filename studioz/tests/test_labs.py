@@ -98,6 +98,9 @@ def test_the_page_shows_the_notebook_in_a_sandboxed_frame(
     frame = client.get(f"{BASE}/tp/nlp/embeddings/demo/rendu", params={"lang": "en"})
     assert frame.headers["Content-Security-Policy"].startswith("sandbox allow-scripts")
     assert r"Un vecteur \(v_i\) par mot." in frame.text
+    # MathJax typesets the Markdown cells only, never code nor outputs.
+    assert '<body class="mathjax_ignore">' in frame.text
+    assert '<div class="markdown mathjax_process">' in frame.text
     assert '<pre class="output stdout">bonjour\n</pre>' in frame.text
     assert '<span class="nb">print</span>' in frame.text
 

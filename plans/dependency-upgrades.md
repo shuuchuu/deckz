@@ -59,7 +59,31 @@ what was found, what was decided, how to go about it.
       stdout and stderr), `status --json` (byte-identical), `run --dry-run` in
       `orsys/pyt` with the global flags before and after the command, `--version`,
       usage errors (exit 2); studioz starts, opens `orsys/pyt` and serves its plan.
-- [ ] 5. studioz's JavaScript: patch releases, then mathjax 4
+- [x] 5. studioz's JavaScript. Done 2026-12-14, pinned with `--before=2026-11-30`:
+      CodeMirror's patch releases (`view` 6.44.2, `language` 6.13.1, which adds
+      `@codemirror/streamparser`), `@lezer/highlight` 1.2.5, `pdfjs-dist` 6.5.438.
+      `lang-yaml` 6.1.4 and `view` 6.44.3 are inside the cooldown; htmx 4 is only on
+      npm's `next` tag (`latest` is still 2.0.11, the pinned one). What was found:
+      - pdf.js 6.5 can draw in a worker of its own (`pdf.renderer.min.mjs`), but only
+        once `GlobalWorkerOptions.rendererSrc` is set: studioz doesn't set it, so it
+        still draws on the main thread and the vendored files are the same (plus one
+        image `pdf_viewer.css` names). pdfjs-dist asks for Node >= 22.13 (`npm ci`
+        warns under 20, as with 6.3); Node only installs it, the browser runs it.
+      - CodeMirror: fixes, and `EditorView.scrollMargins` deprecated, which studioz
+        doesn't use.
+      - The notebook frame marked its Markdown `tex2jax_process` and its body
+        `tex2jax_ignore`, names MathJax (3 as 4) doesn't know: it typeset everything
+        outside `<pre>`/`<code>`, outputs included. Now `mathjax_process`/
+        `mathjax_ignore`, spelled out in `notebook.js`, and tested.
+      - MathJax stays 3.2.2 (the user's choice): MathJax 4 has no single-file build
+        any more; self-hosted, it fetches its glyph ranges (`\mathbb`, `\mathcal`,
+        arrows…) and the TeX extensions v3's `tex-svg-full.js` bundled at run time:
+        about 10 MB more to vendor (3.2 MB compressed), loader paths, and its
+        speech tools turned off so that no worker starts in the sandboxed frame.
+        The reason is next to the vendored file, in `dodo.py`.
+      Trial on slides, studioz started from this worktree: `orsys/pyt`'s 626 pages
+      drawn by pdf.js, a click opens the frame's source in the editor, highlighted;
+      a lab's notebook typesets its 27 formulas, only in Markdown cells, no error.
 - [ ] 6. `claude-agent-sdk` (studioz), tried before it is pinned
 - [ ] 7. Archive this plan
 

@@ -43,6 +43,9 @@ def task_vendor():
         pdfjs / "web/pdf_viewer.css": vendor / "pdfjs/web/pdf_viewer.css",
         # A lab notebook's math: MathJax 3's single file, its SVG output
         # needing no font to fetch from a sandboxed page (`notebook.html`).
+        # Kept over MathJax 4, which renders the same but fetches its glyph
+        # ranges (\mathbb, \mathcal…) and TeX extensions at run time: some
+        # 50 files, 10 MB to vendor, and loader paths to point at them.
         modules / "mathjax/LICENSE": vendor / "mathjax/LICENSE",
         modules / "mathjax/es5/tex-svg-full.js": vendor / "mathjax/tex-svg-full.js",
     }
