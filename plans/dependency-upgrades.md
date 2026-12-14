@@ -6,8 +6,21 @@ what was found, what was decided, how to go about it.
 
 ## Status
 
-- [ ] 1. Relock within the current constraints (`uv lock --upgrade`), which also
-      replaces the yanked `av` 19.0.1
+- [x] 1. Relock within the current constraints (`uv lock --upgrade`), which also
+      replaces the yanked `av` 19.0.1. Done 2026-12-14 with a two-week cooldown
+      (`--exclude-newer 2026-11-30`, as `npm install --before` does for studioz's
+      JavaScript): 91 packages moved, `av` 19.0.2, `ruff` 0.17.6, `pyrefly` 1.5.1,
+      `typst` 0.15.2, `fastapi` 0.168, `pydantic` 2.14, `manim` 0.22.1. No new
+      finding in deckz: pyrefly 1.5 only prints by default the same warnings 1.4 hid.
+      slides keeps `manim` 0.21 (its own `< 0.22` cap). Found on slides:
+      - pyrefly 1.5 finds 4 errors in slides' figures that 1.4 didn't (seaborn's
+        `histplot` given a `Series`, `ax2` bound in one branch): silenced in slides'
+        lock commit, as `1bdb4f85e` silenced the others.
+      - playwright 1.65 wants a newer Chromium than the one downloaded; `parity`
+        already falls back to `/usr/bin/chromium`.
+      - studioz (fastapi 0.168, starlette 1.10, uvicorn 0.55) opens a deck, builds
+        it and shows its slides and plan; `deckz run` builds `orsys/pyt` with typst
+        0.15.2.
 - [ ] 2. pillow 13 (extras `labs`, `parity`)
 - [ ] 3. rich 15
 - [ ] 4. cyclopts 5 (deckz and studioz)
@@ -21,7 +34,9 @@ One step per "go ahead". The user pushes (deckz before slides); don't.
 
 1. Worktree: `git worktree add ../deckz-deps-<step> -b deps-<step>` (this checkout is
    live, see `CLAUDE.md`). Run `uv` with `env -u VIRTUAL_ENV`: the shell's
-   `VIRTUAL_ENV` points at the main checkout's `.venv`.
+   `VIRTUAL_ENV` points at the main checkout's `.venv`. Lock with
+   `--exclude-newer <two weeks ago>`, as studioz's JavaScript is pinned: the option
+   doesn't stay in `uv.lock` once a plain `uv lock` runs, the versions do.
 2. Read the changelog between the locked and the new version before changing a cap;
    note what breaks under the step, below.
 3. `uv run doit check` and `uv run doit test` in the worktree.
