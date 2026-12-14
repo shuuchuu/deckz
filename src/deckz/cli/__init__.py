@@ -38,7 +38,9 @@ def main(args: Iterable[str] | None = None) -> None:
     upwards, then from the `.env` of the user's deckz config directory (e.g.
     `~/.config/deckz/.env`), for what every checkout shares (credentials,
     one's own defaults). Variables already set in the environment take
-    precedence, then the checkout's `.env`.
+    precedence, then the checkout's `.env`. `DECKZ_CONFIG_DIR`, which moves
+    that directory, is only read from the environment: a `.env` setting it is
+    ignored, with a warning.
 
     Args:
         args: Command-line arguments, defaults to `sys.argv[1:]`.
@@ -52,7 +54,7 @@ def main(args: Iterable[str] | None = None) -> None:
     from cyclopts import CycloptsError
     from dotenv import dotenv_values, find_dotenv, load_dotenv
 
-    from ..configuring.settings import default_user_config_dir
+    from ..configuring.settings import CONFIG_DIR_VARIABLE, default_user_config_dir
     from ..utils import import_module_and_submodules
 
     from_dotenv: dict[str, str] = {}
@@ -72,11 +74,17 @@ def main(args: Iterable[str] | None = None) -> None:
                 from_dotenv[name] = label
         # Doesn't override: the environment, then the first file, win.
         load_dotenv(dotenv)
+    # The user's `.env` is in that directory, found before any `.env` was read:
+    # one setting it would move the directory once deckz had already used it.
+    config_dir_in_dotenv = from_dotenv.pop(CONFIG_DIR_VARIABLE, None)
+    if config_dir_in_dotenv is not None:
+        del environ[CONFIG_DIR_VARIABLE]
     # Reloads every `deckz.cli` module: `invocation` is only set after.
     import_module_and_submodules(__name__)
     from ._options import invocation
 
     invocation.from_dotenv = from_dotenv
+    invocation.config_dir_in_dotenv = config_dir_in_dotenv
     invocation.tokens = tuple(
         argv[1:] if args is None else split(args) if isinstance(args, str) else args
     )
@@ -90,6 +98,26 @@ def main(args: Iterable[str] | None = None) -> None:
 def _home_relative(path: Path) -> str:
     home = Path.home()
     return f"~/{path.relative_to(home)}" if path.is_relative_to(home) else str(path)
+
+
+def _announce_config_dir() -> None:
+    # Where the user's own files are read from, and `drive-links/` written to,
+    # when it isn't the usual place: a value from the environment is announced.
+    from ..configuring.settings import CONFIG_DIR_VARIABLE, default_user_config_dir
+    from ._options import invocation
+
+    logger = getLogger(__name__)
+    if (dotenv := invocation.config_dir_in_dotenv) is not None:
+        logger.warning(
+            f"{CONFIG_DIR_VARIABLE} in {dotenv} is ignored: the user's .env is "
+            "in that directory, so set it in the environment (your shell's "
+            "profile) instead"
+        )
+    if CONFIG_DIR_VARIABLE in environ:
+        logger.info(
+            f"User config directory: {_home_relative(default_user_config_dir())} "
+            f"({CONFIG_DIR_VARIABLE})"
+        )
 
 
 def _stop_child_processes() -> None:
@@ -146,6 +174,7 @@ def _launch(
     # Set apart from basicConfig, which is a no-op once the root logger has
     # handlers, e.g. on a second `main` call in the same process.
     getLogger().setLevel(DEBUG if verbose or debug else WARNING if quiet else INFO)
+    _announce_config_dir()
     from ..stamps import adoptions
 
     try:

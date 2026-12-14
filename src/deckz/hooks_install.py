@@ -587,7 +587,7 @@ def ci_workflow(ci: "CiSettings") -> str:
       - name: Write the user variables the decks render with
         if: ({build_event}) && !cancelled()
         run: |
-          DIR="${{XDG_CONFIG_HOME:-$HOME/.config}}/deckz"
+          DIR="${{DECKZ_CONFIG_DIR:-${{XDG_CONFIG_HOME:-$HOME/.config}}/deckz}}"
           mkdir -p "$DIR"
           cat > "$DIR/variables.yml" <<'EOF'{user_variables}
           EOF

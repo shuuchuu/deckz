@@ -461,7 +461,8 @@ typst_ignore_system_fonts: true
 
 `deckz.yml` files are merged, in order, from the git root, from the user's
 config directory (XDG-compliant, e.g.
-`$HOME/.config/deckz/deckz.yml` on GNU/Linux), and from the current
+`$HOME/.config/deckz/deckz.yml` on GNU/Linux, or the directory the
+`DECKZ_CONFIG_DIR` environment variable names), and from the current
 directory (and its ancestors up to the git root). Run
 `deckz show settings` to inspect the resolved result.
 
@@ -1156,6 +1157,10 @@ defaults and credentials. The environment wins over the checkout's
 `.env`, which wins over the user's, and an option given on the command
 line wins over all of them:
 
+- `DECKZ_CONFIG_DIR`: the user's config directory, instead of the XDG one
+  (e.g. a directory of one's dotfiles, or a second identity). Only read
+  from the environment, since the user's `.env` is in that directory, and
+  announced by every command when set.
 - `DECKZ_LANG`: the languages `deckz run`, `deckz check variables`, `deckz
   check overflow` and `deckz search-sections` process when `--lang` isn't
   given, space-separated, e.g. `DECKZ_LANG="fr en"`.

@@ -84,3 +84,16 @@ def test_the_run_needs_moved_out_of_labs_gpu_name_their_new_place() -> None:
     labs = LabsSettings.model_validate({"run": {"hooks": {"reset": "true"}}})
     assert labs.run.hooks == {"reset": "true"}
     assert labs.run.metadata_key == "shuuchuu.run"
+
+
+def test_deckz_config_dir_is_expanded(tmp_path: Path, monkeypatch: Any) -> None:
+    from deckz.configuring.settings import default_user_config_dir
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("DECKZ_CONFIG_DIR", "~/dotfiles/deckz")
+
+    assert default_user_config_dir() == tmp_path / "dotfiles" / "deckz"
+
+    # Empty: unset.
+    monkeypatch.setenv("DECKZ_CONFIG_DIR", "")
+    assert default_user_config_dir().name == "isolated-user-config"

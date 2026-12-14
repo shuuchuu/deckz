@@ -78,6 +78,11 @@ defaults to `DECKZ_LANG`. The `run` sub-app reads every option of every subcomma
 and `deckz run deck`). A default taken from the environment or a `.env` file is
 announced (`environment_defaults`), never silent: each `run` command passes
 `announce_build` the variables it reads, since one it doesn't read changes nothing.
+`DECKZ_CONFIG_DIR`, which moves the user's config directory, is the exception to the
+`.env` lookup: the user's `.env` is found in that directory before any `.env` is read,
+so `main` drops it from a `.env` file, and `_launch` warns about it. Set in the
+environment, `_launch` announces the directory for every command, since every one
+may read the user's files there.
 `deckz run --all` sets every output
 and language over these defaults (only an option given on the command line, `given`,
 still wins), and leaves `--sync` alone: it removes files. A command showing a single resolved
@@ -87,9 +92,9 @@ view (a tree, the settings) takes a plain `lang: Lang` instead, which ignores
 ## Testing the command line
 
 Tests driving `main(...)` assert `raises(SystemExit)` with code 1, not the
-`DeckzError` itself. `tests/conftest.py` clears `DECKZ_*`, stubs out the `.env` lookup
-and points `XDG_CONFIG_HOME` at an empty directory, so the environment of whoever runs
-the tests changes nothing.
+`DeckzError` itself. `tests/conftest.py` clears `DECKZ_*` (`DECKZ_CONFIG_DIR`
+included), stubs out the `.env` lookup and points `XDG_CONFIG_HOME` at an empty
+directory, so the environment of whoever runs the tests changes nothing.
 
 ## Commands outside the core's API
 

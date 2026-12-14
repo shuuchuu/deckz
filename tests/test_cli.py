@@ -1159,3 +1159,45 @@ def test_run_decks_report_names_a_deck_that_does_not_parse(
     bilingual = working_dir.parent / "bilingual" / "pdf"
     assert (bilingual / "bilingual-handout.pdf").is_file()
     assert (bilingual / "en" / "bilingual-handout.pdf").is_file()
+
+
+def test_deckz_config_dir_moves_the_user_config_dir(
+    bilingual_dir: Path, tmp_path: Path, monkeypatch: Any, caplog: Any
+) -> None:
+    from deckz.configuring.settings import GlobalSettings
+
+    user_dir = tmp_path / "dotfiles" / "deckz"
+    user_dir.mkdir(parents=True)
+    (user_dir / ".env").write_text('DECKZ_LANG="en"\n', encoding="utf8")
+    monkeypatch.setenv("DECKZ_LANG", "")
+    monkeypatch.delenv("DECKZ_LANG")
+    monkeypatch.setenv("DECKZ_CONFIG_DIR", str(user_dir))
+
+    main(("run", "--dry-run"))
+
+    assert GlobalSettings.from_yaml(bilingual_dir).paths.user_config_dir == user_dir
+    assert f"User config directory: {user_dir} (DECKZ_CONFIG_DIR)" in caplog.text
+    # Its .env is the one read.
+    assert f"DECKZ_LANG=en ({user_dir / '.env'})" in caplog.text
+
+
+def test_a_dotenv_setting_deckz_config_dir_is_ignored(
+    bilingual_dir: Path, monkeypatch: Any, caplog: Any
+) -> None:
+    from dotenv import main as dotenv_main
+
+    from deckz.configuring.settings import default_user_config_dir
+
+    monkeypatch.setattr("dotenv.find_dotenv", dotenv_main.find_dotenv)
+    monkeypatch.setenv("DECKZ_CONFIG_DIR", "")
+    monkeypatch.delenv("DECKZ_CONFIG_DIR")
+    usual = default_user_config_dir()
+    (bilingual_dir.parent.parent / ".env").write_text(
+        "DECKZ_CONFIG_DIR=/elsewhere\n", encoding="utf8"
+    )
+
+    main(("run", "--dry-run"))
+
+    assert "DECKZ_CONFIG_DIR in .env is ignored" in caplog.text
+    assert "User config directory" not in caplog.text
+    assert default_user_config_dir() == usual

@@ -44,6 +44,8 @@ class _Invocation:
     from_dotenv: Mapping[str, str] = MappingProxyType({})
     """Environment variables set by a `.env` file, not by the environment: \
     the file each came from, as shown to the user."""
+    config_dir_in_dotenv: str | None = None
+    """The `.env` file that set `DECKZ_CONFIG_DIR`, ignored, as shown to the user."""
 
 
 invocation = _Invocation()

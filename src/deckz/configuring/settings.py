@@ -32,12 +32,25 @@ def _convert(input_value: str | Path, info: ValidationInfo) -> Path:
 _Path = Annotated[Path, BeforeValidator(_convert), AfterValidator(Path.resolve)]
 
 
+CONFIG_DIR_VARIABLE = "DECKZ_CONFIG_DIR"
+"""Environment variable moving the user's config directory: deckz's own, \
+where `XDG_CONFIG_HOME` would move every program's. Only from the \
+environment: the user's `.env` is in that directory."""
+
+
 def default_user_config_dir() -> Path:
-    """The user's XDG config directory for deckz, looked up on each call.
+    """The user's config directory for deckz, looked up on each call.
+
+    `DECKZ_CONFIG_DIR` when it is set, else the XDG one (`~/.config/deckz` on \
+    Linux).
 
     Returns:
         The directory. It may not exist.
     """
+    from os import environ
+
+    if configured := environ.get(CONFIG_DIR_VARIABLE):
+        return Path(configured).expanduser().resolve()
     import appdirs
 
     return Path(appdirs.user_config_dir(app_name)).resolve()

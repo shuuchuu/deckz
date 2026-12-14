@@ -462,6 +462,23 @@ def test_ci_workflow_builds_the_decks_changed_in_the_week() -> None:
     write = next(i for i, run in enumerate(found) if "variables.yml" in run)
     assert "trainer_name: CI\n" in found[write]
     assert write < next(i for i, run in enumerate(found) if "run decks" in run)
+    # Where deckz reads it: DECKZ_CONFIG_DIR when a runner sets it.
+    import subprocess
+
+    (dir_line,) = [line for line in found[write].splitlines() if "DIR=" in line]
+    for env, expected in (
+        ({"HOME": "/h"}, "/h/.config/deckz"),
+        ({"HOME": "/h", "XDG_CONFIG_HOME": "/x"}, "/x/deckz"),
+        ({"HOME": "/h", "DECKZ_CONFIG_DIR": "/d"}, "/d"),
+    ):
+        shown = subprocess.run(
+            ["bash", "-c", f'{dir_line}; echo "$DIR"'],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert shown.stdout.strip() == expected
 
     ci = CiSettings(builds=("fr",), cache_paths=("assets/plt", "assets/svg"))
     steps = yaml.safe_load(ci_workflow(ci))["jobs"]["check"]["steps"]

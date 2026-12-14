@@ -49,6 +49,21 @@ Every `deckz run` starts by saying what it builds and which of these values it u
 so a default you forgot about never goes unnoticed. `deckz run --all` ignores them, but
 for `DECKZ_RUN_SYNC`, to build everything (see [Editing](editing.md#a-real-build)).
 
+## Your config directory elsewhere
+
+deckz's config directory is `~/.config/deckz/` (or `$XDG_CONFIG_HOME/deckz/`). To keep
+it somewhere else, a directory of your dotfiles or a synced folder, or to run deckz
+as a second person on one machine, set `DECKZ_CONFIG_DIR` in your shell's profile:
+
+```sh
+export DECKZ_CONFIG_DIR=~/dotfiles/deckz
+```
+
+Every command then says which directory it uses. It must be set in the environment,
+not in a `.env` file: your own `.env` is in that directory (deckz warns about, and
+ignores, a `.env` that sets it). The directory holds the Drive links of your PDFs
+(`drive-links/`), which nothing can fetch again: move it with the rest.
+
 ## A second checkout for a separate piece of work
 
 To work on something apart (a new deck while another is half-edited, or to let

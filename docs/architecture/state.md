@@ -39,6 +39,10 @@ user's config directory for what belongs to the user rather than to a checkout, 
 the user's cache directory for what can be fetched again. A new
 place gets a row here.
 
+The user's config directory is `configuring.settings.default_user_config_dir`: the
+`DECKZ_CONFIG_DIR` environment variable when set, else the XDG one
+(`appdirs.user_config_dir`). It is read on each call, never from a `.env`.
+
 ## Freshness
 
 deckz decides what to rebuild from contents, not modification times, because a
