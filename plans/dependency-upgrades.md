@@ -41,7 +41,24 @@ what was found, what was decided, how to go about it.
       Trial on slides: `setup --check`, `check --plain`, `status --json`,
       `run --dry-run`, `show tree`/`settings`/`variables`, `--help`'s panels and the
       error panel all render as before.
-- [ ] 4. cyclopts 5 (deckz and studioz)
+- [x] 4. cyclopts 5 (deckz and studioz). Done 2026-12-14: `cyclopts >= 5, < 6` in
+      both, locked 5.5.3 (2026-11-24; 5.6 and later are inside the cooldown). No code
+      change: the v5 migration guide's breaks are in meta apps, exit codes, fuzzy
+      command names and `version`/`help` parameters, and none bites deckz:
+      - `main` already turns a usage error into exit 2, which v5 now does itself
+        (studioz's usage errors go from 1 to 2).
+      - The meta app now parses hierarchically ("fallthrough"): `-v`, `-q`, `--debug`
+        still work before or after the command. The one subcommand option sharing a
+        name, `asset deps --verbose`, now binds to `asset deps` rather than to the
+        global flag (same output on slides; its default is already on).
+      - A `--` the user types is now forwarded through `_launch`: `deckz show tree
+        -- --x` passes `--x` as a positional, where v4 refused it.
+      - `--help` shows a placeholder after each option's name (`--workdir PATH`,
+        `--lang CHOICE...`): kept, it says what the option takes.
+      Trial on slides, against cyclopts 4: `setup --check`, `check --plain` (same
+      stdout and stderr), `status --json` (byte-identical), `run --dry-run` in
+      `orsys/pyt` with the global flags before and after the command, `--version`,
+      usage errors (exit 2); studioz starts, opens `orsys/pyt` and serves its plan.
 - [ ] 5. studioz's JavaScript: patch releases, then mathjax 4
 - [ ] 6. `claude-agent-sdk` (studioz), tried before it is pinned
 - [ ] 7. Archive this plan

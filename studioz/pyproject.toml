@@ -9,7 +9,7 @@ dependencies = [
   # relies on (`can_use_tool` needing a `PreToolUse` hook, how an interrupted
   # turn ends); a new version is tried before it's pinned.
   "claude-agent-sdk == 0.2.160",
-  "cyclopts >= 4, < 5",
+  "cyclopts >= 5, < 6",
   "fastapi >= 0.115, < 1",
   "jinja2 >= 3, < 4",
   "markdown-it-py >= 3, < 5",
