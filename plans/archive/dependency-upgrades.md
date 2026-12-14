@@ -110,7 +110,8 @@ what was found, what was decided, how to go about it.
       - `DeferringClient`, the tests' Claude Code, now resumes as the real one does
         (the hook run again, the turn ended before any prompt).
       - Claude Code now blocks a lone `sleep N` (« use Monitor »); the agent goes on.
-- [ ] 7. Archive this plan
+- [x] 7. Archive this plan. Done 2026-12-14: what is left is the user's, pushing deckz
+      (`5280318` to `d9e0a55`) before slides (`2658f8a02` to `2cce8a0e6`).
 
 One step per "go ahead". The user pushes (deckz before slides); don't.
 
