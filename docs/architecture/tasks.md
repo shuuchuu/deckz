@@ -83,14 +83,17 @@ contract with studioz (see [studioz](studioz.md)).
 |---|---|
 | **Responsibility** | Set up a clone: every step idempotent, `check=True` changes nothing |
 | **Owns** | `SetupItem` (`ok`, `done`, `missing`, `failed`, with its fix; `shared` when it's about the machine or what every checkout shares) |
-| **Depends on** | `hooks_install`, `remotes` (`setup.remotes`), `videos` (renders a build needs), `deckz.yml`'s `setup.requires`/`setup.steps` |
+| **Depends on** | `hooks_install`, `remotes` (`setup.remotes`), `videos` (renders a build needs), `deckz.yml`'s `setup.requires`/`setup.steps`/`ci.user_variables` |
 | **Never** | Fails half-way silently: each step reports its own item |
 | **Entry points** | [`setup`][deckz.setting_up.setup] (`deckz setup`), [`incomplete`][deckz.setting_up.incomplete] |
 | **Fails with** | Items with status `failed`, the CLI exiting 1 |
 
 Most items are `shared`: deckz's own checkout, the data sets clone the course notes
 link to (`course_notes.code.datasets`), the executables, the remotes, the videos, the
-builds set aside. A new worktree has them as the main checkout does, and
+builds set aside, the user's variables (the keys of `ci.user_variables` their own
+`variables.yml` lacks, written with their stand-ins to `variables.yml.example` for the
+user to copy: never to `variables.yml`, so no deck goes out with a stand-in). A new
+worktree has them as the main checkout does, and
 can't fix them, so `incomplete(items, shared=False)` leaves them out: it's what
 `deckz worktree add` and the WorktreeCreate hook fail on, only a step that failed or
 the git hooks. Otherwise one tool the machine lacks would block every agent's

@@ -76,3 +76,70 @@ def test_an_unknown_calendar_key_is_named_where_it_is(tmp_path: Path) -> None:
         message
     )
     assert "(expected: half_day_hours, day_hours)" in message
+
+
+# The examples of docs/guide/setup.md: each must still be what deckz reads.
+_EXAMPLES = Path(__file__).parents[1] / "docs" / "guide" / "user-config"
+
+
+def test_the_examples_are_each_user_file() -> None:
+    assert {p.name for p in _EXAMPLES.iterdir()} == {
+        ".env.example",
+        "calendar.yml",
+        "deckz.yml",
+        "github-issues.yml",
+        "mails.yml",
+    }
+
+
+def test_the_issues_and_mails_examples_validate() -> None:
+    issues = IssuesConfig.from_yaml(_EXAMPLES / "github-issues.yml")
+    assert issues.project is not None
+    assert MailsConfig.from_yaml(_EXAMPLES / "mails.yml").to
+
+
+def test_the_calendar_example_validates() -> None:
+    settings = load_settings(_EXAMPLES)
+    assert settings.calendar_id is not None
+
+
+def test_the_deckz_yml_example_holds_settings(tmp_path: Path) -> None:
+    from deckz.configuring.settings import GlobalSettings
+    from deckz.utils import load_yaml
+
+    data = load_yaml(_EXAMPLES / "deckz.yml")
+    # GlobalSettings ignores an unknown key: check them here.
+    assert set(data) <= set(GlobalSettings.model_fields)
+    GlobalSettings.model_validate(
+        {
+            **data,
+            "paths": {
+                "current_dir": tmp_path,
+                "git_dir": tmp_path,
+                "user_config_dir": tmp_path,
+            },
+        }
+    )
+
+
+def test_the_dotenv_example_sets_what_deckz_reads() -> None:
+    from dotenv import dotenv_values
+
+    from deckz.cli._presentation import RUN_VARIABLES
+
+    values = dotenv_values(_EXAMPLES / ".env.example")
+    assert values
+    assert set(values) <= set(RUN_VARIABLES)
+
+
+def test_a_missing_drive_client_names_where_to_get_it(tmp_path: Path) -> None:
+    from pygit2 import init_repository
+
+    from deckz.configuring.settings import GlobalSettings
+    from deckz.exceptions import DeckzError
+    from deckz.extras.uploading import _build_service
+
+    init_repository(str(tmp_path))
+
+    with raises(DeckzError, match=r"gdrive-secrets\.json: download your Google"):
+        _build_service(GlobalSettings.from_yaml(tmp_path))

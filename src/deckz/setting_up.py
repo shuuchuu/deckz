@@ -8,9 +8,10 @@ up to date; deckz's own executables (git,
 pandoc), those the repository declares (`deckz.yml`'s `setup.requires`), the
 git hooks, the git remotes it declares (`setup.remotes`, e.g. those the labs
 and videos are published to), the repository's own steps (`setup.steps`), the
-videos a deck build needs rendered, and the builds a removed worktree set
-aside that no checkout needs anymore. With `check`, nothing is changed: each
-item only says what's missing, and how to fix it.
+videos a deck build needs rendered, the builds a removed worktree set
+aside that no checkout needs anymore, and the user's own variables the
+repository's decks render with (`ci.user_variables`). With `check`, nothing
+is changed: each item only says what's missing, and how to fix it.
 
 Most items are `shared`: about the machine, or about what every checkout of the
 repository shares. A new worktree can't fix those, and works without them, so
@@ -80,7 +81,8 @@ def setup(
 
     Returns:
         One item for deckz, then one per requirement, hook set, remote, step,
-        the videos and the builds set aside.
+        the videos and the builds set aside, then the user's variables when \
+        the repository declares them.
     """
     items = [deckz_checkout(settings)]
     if (datasets := datasets_checkout(settings)) is not None:
@@ -95,6 +97,8 @@ def setup(
         rendered_videos(settings, render=videos and not check, progress=progress)
     )
     items.append(set_aside_builds(settings, check=check))
+    if (variables := user_variables(settings, check=check)) is not None:
+        items.append(variables)
     return items
 
 
@@ -478,6 +482,65 @@ def set_aside_builds(settings: "GlobalSettings", *, check: bool) -> SetupItem:
         f"dropped {len(dropped)} a checkout holds again, or kept 30 days",
         shared=True,
     )
+
+
+USER_VARIABLES_EXAMPLE = "variables.yml.example"
+
+
+def user_variables(settings: "GlobalSettings", *, check: bool) -> SetupItem | None:
+    """Whether the user's `variables.yml` sets what the repository expects of it.
+
+    What it expects is `ci.user_variables`, the stand-ins its CI builds with \
+    (a trainer's name, an email). Unless `check`, the missing ones are \
+    written with those stand-ins to `variables.yml.example` next to it, for \
+    the user to copy with their own values: deckz never reads it, so a deck \
+    never goes out with a stand-in. `shared`: the user's, every checkout's.
+
+    Returns:
+        Their item, or None when the repository declares none.
+    """
+    from yaml import safe_dump
+
+    from .exceptions import InvalidConfigurationError
+    from .utils import load_yaml, write_atomic
+
+    expected = settings.ci.user_variables
+    if not expected:
+        return None
+    name = "your variables"
+    path = settings.paths.user_config_dir / "variables.yml"
+    try:
+        own = load_yaml(path) if path.is_file() else {}
+    except InvalidConfigurationError as e:
+        return SetupItem(name, Status.FAILED, str(e), shared=True)
+    missing = [key for key in expected if key not in (own or {})]
+    if not missing:
+        return SetupItem(name, Status.OK, shared=True)
+    detail = f"{path} lacks {', '.join(missing)}, which the decks render with"
+    if check:
+        detail += (
+            f": `deckz setup` writes them, with stand-in values, to "
+            f"{USER_VARIABLES_EXAMPLE} next to it"
+        )
+        return SetupItem(name, Status.MISSING, detail, shared=True)
+    example = path.with_name(USER_VARIABLES_EXAMPLE)
+    example.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(
+        example,
+        (
+            "# Written by `deckz setup`: what your variables.yml lacks, with the\n"
+            "# stand-in values of the repository's deckz.yml (ci.user_variables).\n"
+            "# Copy each key into variables.yml with your own value: deckz never\n"
+            "# reads this file.\n"
+            + safe_dump(
+                {key: expected[key] for key in missing},
+                allow_unicode=True,
+                sort_keys=False,
+            )
+        ).encode("utf8"),
+    )
+    detail += f": copy them from {example}, with your own values"
+    return SetupItem(name, Status.MISSING, detail, shared=True)
 
 
 def incomplete(items: Iterable[SetupItem], *, shared: bool = True) -> bool:

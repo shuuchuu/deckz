@@ -1,0 +1,11 @@
+# ~/.config/deckz/github-issues.yml: where `deckz extras issue` creates issues.
+# A GitHub token (Settings → Developer settings → Personal access tokens)
+# allowed to create issues in the repository below; to add them to a project,
+# allowed to write to the project too.
+api_key: your-github-token
+# The repository: its owner (a user or an organization) and its name.
+owner: acme
+repo: slides
+# Optional: the number of one of the owner's projects, which each new issue
+# is added to (the number in the project's URL).
+project: 3

@@ -35,8 +35,12 @@ nav:
       - Files and concurrency: architecture/state.md
   - Code Reference: reference/
 
-# Mermaid diagrams, in docs/architecture/.
+# Mermaid diagrams, in docs/architecture/; the examples of the user's own
+# files, included from docs/guide/user-config/, which the tests validate.
 markdown_extensions:
+  - pymdownx.snippets:
+      base_path: [docs/guide/user-config]
+      check_paths: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid

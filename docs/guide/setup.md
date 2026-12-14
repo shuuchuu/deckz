@@ -25,6 +25,9 @@ for you:
   the HTML decks need;
 - the videos never rendered: reported, since a render takes minutes. `deckz setup
   --videos` renders them.
+- your own variables the decks render with (your name…): those your `variables.yml`
+  lacks are reported, and written with stand-in values to an example for you to copy
+  (see [Your own files](#your-own-files)).
 
 It exits with an error while something is missing, and is safe to run again: after
 each `git pull` is a good habit. `deckz setup --check` only reports.
@@ -48,6 +51,69 @@ DECKZ_RUN_PRINT=false
 Every `deckz run` starts by saying what it builds and which of these values it used,
 so a default you forgot about never goes unnoticed. `deckz run --all` ignores them, but
 for `DECKZ_RUN_SYNC`, to build everything (see [Editing](editing.md#a-real-build)).
+
+## Your own files
+
+What is yours rather than the repository's goes in deckz's config directory,
+`~/.config/deckz/` (or [elsewhere](#your-config-directory-elsewhere)), never in a
+repository: your name on the slides, your machine's limits, credentials. Each file is
+read only by the commands that need it, and an unknown key in one is an error that
+names the key you probably meant.
+
+| File | What for | Read by |
+|---|---|---|
+| `variables.yml` | Your own values the decks render with (your name, email…) | every build |
+| `.env` | Your defaults for `deckz run` and credentials ([above](#the-env-file)) | every command |
+| `deckz.yml` | Your settings, over the repository's `deckz.yml`: those of your machine | every command |
+| `calendar.yml` | Your Google Calendar ([Sessions](sessions.md)) | `deckz sessions` |
+| `gdrive-secrets.json` | The OAuth client deckz signs in to Google Drive with | `deckz upload` |
+| `github-issues.yml` | Where to create issues | `deckz extras issue` |
+| `mails.yml` | SendGrid's credentials and the participants | `deckz extras random` |
+
+`variables.yml` depends on the repository: `deckz setup` says which keys yours lacks,
+and writes them, with the stand-in values the repository's CI builds with, to
+`variables.yml.example` next to it. Copy them into `variables.yml` with your own
+values; deckz never reads the example, so no deck goes out with a stand-in.
+
+`gdrive-secrets.json` is downloaded as is. In the [Google Cloud
+console](https://console.cloud.google.com/), in a project of yours: enable the Google
+Drive API and the Google Picker API (APIs & Services, Library), set up the OAuth
+consent screen with yourself as a test user, then create an OAuth client ID of type
+*Desktop app* (APIs & Services, Credentials) and download its JSON as
+`~/.config/deckz/gdrive-secrets.json`. The first `deckz upload` opens your browser to
+sign in, and keeps the token next to it (`gdrive-credentials.pickle`).
+
+For the others, start from these examples, with your own values.
+
+`deckz.yml`:
+
+```yaml
+--8<-- "deckz.yml"
+```
+
+`.env`:
+
+```sh
+--8<-- ".env.example"
+```
+
+`calendar.yml`:
+
+```yaml
+--8<-- "calendar.yml"
+```
+
+`github-issues.yml`:
+
+```yaml
+--8<-- "github-issues.yml"
+```
+
+`mails.yml`:
+
+```yaml
+--8<-- "mails.yml"
+```
 
 ## Your config directory elsewhere
 

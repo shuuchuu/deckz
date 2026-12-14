@@ -306,3 +306,46 @@ def test_check_says_a_step_without_creates_nor_check_can_t_tell(repo: Path) -> N
 
     assert item.status is Status.MISSING
     assert "no `creates` nor `check`" in item.detail
+
+
+def _expect_user_variables(repo: Path) -> None:
+    with (repo / "deckz.yml").open("a", encoding="utf8") as deckz_yml:
+        deckz_yml.write(
+            "ci:\n  user_variables:\n    trainer_name: Formateur CI\n"
+            "    trainer_email: ci@example.com\n"
+        )
+
+
+def test_no_variables_item_when_the_repository_expects_none(repo: Path) -> None:
+    assert "your variables" not in _by_name(repo, check=True)
+
+
+def test_setup_writes_the_missing_user_variables_as_an_example(repo: Path) -> None:
+    from deckz.configuring.settings import default_user_config_dir
+
+    _expect_user_variables(repo)
+    user_dir = default_user_config_dir()
+    user_dir.mkdir(parents=True)
+    (user_dir / "variables.yml").write_text("trainer_name: Me\n", encoding="utf8")
+
+    checked = _by_name(repo, check=True)["your variables"]
+    assert checked.status is Status.MISSING
+    assert "lacks trainer_email" in checked.detail
+    example = user_dir / "variables.yml.example"
+    assert not example.exists()
+
+    item = _by_name(repo)["your variables"]
+    assert item.status is Status.MISSING
+    assert f"copy them from {example}" in item.detail
+    text = example.read_text(encoding="utf8")
+    assert "trainer_email: ci@example.com\n" in text
+    # Only what's missing, never their own value replaced.
+    assert "trainer_name" not in text
+    assert (user_dir / "variables.yml").read_text(encoding="utf8") == (
+        "trainer_name: Me\n"
+    )
+
+    (user_dir / "variables.yml").write_text(
+        "trainer_name: Me\ntrainer_email: me@example.com\n", encoding="utf8"
+    )
+    assert _by_name(repo, check=True)["your variables"].status is Status.OK

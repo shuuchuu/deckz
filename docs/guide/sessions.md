@@ -15,23 +15,7 @@ library invoicez bills from: one login serves both.
    not the repository's: no `deckz.yml` key can set them.
 
    ```yaml
-   calendar_id: someone@example.com
-   # Verbose regex: groups continuation, company, training, place, and
-   # optionally extra and tentative. Titles are matched whole.
-   title_pattern: |
-     \s*
-     (?P<tentative> \? \s+ )?
-     (?P<continuation> -> \s+ )?
-     (?P<company> .*? ) \s+ - \s+
-     (?P<training> .*? ) \s+ - \s+
-     (?P<place> .*? )
-     (?: \s+ - \s+ (?P<extra> .*? ) )?
-     \s*
-   # Optional: a regex searched in the extra part, which makes a session an
-   # INTRA (default below), and how long the events serve before deckz reads
-   # them again (hours, default 24).
-   intra_pattern: (?i)^intra\b
-   cache_hours: 24
+   --8<-- "calendar.yml"
    ```
 
    If you use invoicez, copy `calendar_id` and `title_pattern` from its

@@ -553,9 +553,7 @@ def _pick(settings: GlobalSettings, file_ids: list[str]) -> None:
         def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
             pass  # Its default logs each request to stderr.
 
-    flow = InstalledAppFlow.from_client_secrets_file(
-        settings.paths.gdrive_secrets, _SCOPES
-    )
+    flow = _client_flow(settings)
     with HTTPServer(("localhost", 0), _Handler) as server:
         flow.redirect_uri = f"http://localhost:{server.server_port}/"
         url, state = flow.authorization_url(
@@ -591,6 +589,17 @@ def _pick(settings: GlobalSettings, file_ids: list[str]) -> None:
     flow.fetch_token(code=received["code"][0])
 
 
+def _client_flow(settings: GlobalSettings) -> InstalledAppFlow:
+    path = settings.paths.gdrive_secrets
+    if not path.is_file():
+        msg = (
+            f"no {path}: download your Google Cloud project's OAuth client "
+            "there, as deckz's guide (Setting up, Your own files) says"
+        )
+        raise DeckzError(msg)
+    return InstalledAppFlow.from_client_secrets_file(path, _SCOPES)
+
+
 def _build_service(settings: GlobalSettings) -> Any:
     if settings.paths.gdrive_credentials.is_file():
         with settings.paths.gdrive_credentials.open("rb") as fh:
@@ -602,10 +611,7 @@ def _build_service(settings: GlobalSettings) -> Any:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            flow = InstalledAppFlow.from_client_secrets_file(
-                settings.paths.gdrive_secrets, _SCOPES
-            )
-            creds = flow.run_local_server(port=0)
+            creds = _client_flow(settings).run_local_server(port=0)
         settings.paths.gdrive_credentials.parent.mkdir(parents=True, exist_ok=True)
         with settings.paths.gdrive_credentials.open("wb") as fh:
             pickle_dump(creds, fh)

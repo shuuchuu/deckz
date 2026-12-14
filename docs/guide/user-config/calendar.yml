@@ -1,0 +1,29 @@
+# ~/.config/deckz/calendar.yml: the calendar `deckz sessions` reads (see the
+# guide's Sessions page). If you use invoicez, copy calendar_id and
+# title_pattern from its settings.yml (`gcal`).
+calendar_id: someone@example.com
+# Or several calendars, each by a short label, instead of calendar_id:
+# calendars:
+#   Me: someone@example.com
+#   Alex: alex@example.com
+# Verbose regex: groups continuation, company, training, place, and
+# optionally extra and tentative. Titles are matched whole.
+title_pattern: |
+  \s*
+  (?P<tentative> \? \s+ )?
+  (?P<continuation> -> \s+ )?
+  (?P<company> .*? ) \s+ - \s+
+  (?P<training> .*? ) \s+ - \s+
+  (?P<place> .*? )
+  (?: \s+ - \s+ (?P<extra> .*? ) )?
+  \s*
+# Optional: a regex searched in the extra part, which makes a session an
+# INTRA (the default below), and how long the events serve before deckz reads
+# them again (hours, default 24).
+intra_pattern: (?i)^intra\b
+cache_hours: 24
+# Optional: how long, in hours, a timed event lasts to count as a half day or
+# a day (inclusive bounds, the defaults below).
+durations:
+  half_day_hours: [2.5, 4.0]
+  day_hours: [6.0, 9.0]

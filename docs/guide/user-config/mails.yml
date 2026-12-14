@@ -1,0 +1,9 @@
+# ~/.config/deckz/mails.yml: what `deckz extras random` sends its draw with.
+# A SendGrid API key allowed to send mail.
+api_key: your-sendgrid-api-key
+# The sender, an address SendGrid accepts for that key.
+mail: someone@example.com
+# The participants offered for the draw, by name: each gets the result.
+to:
+  Alex: alex@example.com
+  Sam: sam@example.com

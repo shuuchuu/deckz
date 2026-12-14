@@ -1,0 +1,11 @@
+# ~/.config/deckz/deckz.yml: your own settings, over the repository's
+# deckz.yml and under a deck's (`deckz show settings` shows the result). Any
+# key of deckz.yml may go here; these are the ones about your machine.
+# How many Typst compilations may run at once on this machine, across every
+# deckz process: other checkouts, worktrees, a --watch next to an agent's
+# build. Unset: no limit.
+typst_machine_compilations: 2
+# How many one build runs at once. Each can take a few GB on a large deck.
+typst_parallel_compilations: 1
+# Stop a compilation using more memory than this (Linux only). Unset: no limit.
+typst_memory_max: 5GiB
