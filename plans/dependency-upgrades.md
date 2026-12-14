@@ -21,7 +21,19 @@ what was found, what was decided, how to go about it.
       - studioz (fastapi 0.168, starlette 1.10, uvicorn 0.55) opens a deck, builds
         it and shows its slides and plan; `deckz run` builds `orsys/pyt` with typst
         0.15.2.
-- [ ] 2. pillow 13 (extras `labs`, `parity`)
+- [x] 2. pillow 13 (extras `labs`, `parity`). Done 2026-12-14: `pillow >= 13, < 14`,
+      locked 13.0.0 (released 2026-10-16, inside the cooldown); no other dependency
+      caps it, `manim` 0.21 (slides) and 0.22 included. The 12.x and 13.0 notes break
+      nothing deckz calls: their one change to `resize`'s output is for RGBA/LA
+      images, and deckz resizes only `L` and `RGB` ones. Trials, against pillow 11:
+      - `deckz check parity --plain` on `orsys/pyt` (626 slides, 157 contact
+        sheets): same scores, slide for slide.
+      - `deckz labs outputs --max-image-kb 20` on a 2 MB demo: byte-identical
+        notebook.
+      - slides caps pillow itself (`>= 11, < 12`), for
+        `figures/plots/nn/data_augmentation.py` (`fromarray` on floats, `rotate`,
+        `resize`): raised to `>= 13, < 14` in its lock commit; the figure renders
+        pixel-identical.
 - [ ] 3. rich 15
 - [ ] 4. cyclopts 5 (deckz and studioz)
 - [ ] 5. studioz's JavaScript: patch releases, then mathjax 4
