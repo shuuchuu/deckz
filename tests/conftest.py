@@ -2,7 +2,7 @@ from os import environ
 from pathlib import Path
 from typing import Any
 
-import appdirs
+import platformdirs
 from pytest import fixture
 
 
@@ -11,10 +11,10 @@ def _isolated_user_config_dir(tmp_path: Path, monkeypatch: Any) -> None:
     # Never read or write the developer's own ~/.config/deckz. Tests needing
     # specific user config patch this again with their own directory.
     user_dir = tmp_path / "isolated-user-config"
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     # Nor the developer's cache (`deckz sessions`'s calendar events).
     cache_dir = tmp_path / "isolated-user-cache"
-    monkeypatch.setattr(appdirs, "user_cache_dir", lambda *_, **__: str(cache_dir))
+    monkeypatch.setattr(platformdirs, "user_cache_dir", lambda *_, **__: str(cache_dir))
 
 
 @fixture(autouse=True)

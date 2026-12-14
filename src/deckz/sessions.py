@@ -146,11 +146,11 @@ def default_cache_dir() -> Path:
     Returns:
         `~/.cache/deckz/calendar` on Linux. It may not exist.
     """
-    import appdirs
+    import platformdirs
 
     from . import app_name
 
-    return Path(appdirs.user_cache_dir(app_name)) / "calendar"
+    return Path(platformdirs.user_cache_dir(app_name)) / "calendar"
 
 
 def _calendar_module() -> Any:

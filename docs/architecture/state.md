@@ -42,8 +42,8 @@ place gets a row here.
 
 The user's config directory is `configuring.settings.default_user_config_dir`: the
 `DECKZ_CONFIG_DIR` environment variable when set, else the XDG one
-(`appdirs.user_config_dir`). It is read on each call, never from a `.env`. The files the
-user writes there have an example each in `docs/guide/user-config/`, which the guide
+(`platformdirs.user_config_dir`). It is read on each call, never from a `.env`. The files
+the user writes there have an example each in `docs/guide/user-config/`, which the guide
 includes and the tests validate against their models (`tests/test_user_files.py`): a
 key added to one of these models goes in its example.
 

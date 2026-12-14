@@ -75,7 +75,7 @@ def repo(tmp_path: Path, monkeypatch: Any) -> Path:
     # `sec/sub`): `company/abc` includes its `light` flavor (a.md),
     # `company/two` its `full` one (a.md, b.md, sub/c.md), and an INTRA deck
     # claiming a January session its `light` one.
-    import appdirs
+    import platformdirs
 
     root = tmp_path / "repo"
     copytree(Path(__file__).parent / "test_cli", root)
@@ -88,7 +88,7 @@ def repo(tmp_path: Path, monkeypatch: Any) -> Path:
             {"calendar_id": "someone@example.com", "title_pattern": _TITLE_PATTERN}
         ),
     )
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     deckz_yml = root / "deckz.yml"
     deckz_yml.write_text(deckz_yml.read_text(encoding="utf8") + _SETTINGS, "utf8")
     _write(

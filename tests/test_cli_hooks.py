@@ -39,10 +39,10 @@ def _git(cwd: Path, *args: str) -> None:
 
 @fixture
 def repo(tmp_path: Path, monkeypatch: Any) -> Iterator[Path]:
-    import appdirs
+    import platformdirs
 
     init_repository(str(tmp_path), initial_head="main")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     monkeypatch.chdir(tmp_path)
     yield tmp_path
 

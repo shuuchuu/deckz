@@ -2,7 +2,7 @@ from pathlib import Path
 from shutil import copytree
 from typing import Any
 
-import appdirs
+import platformdirs
 from pydantic import ValidationError
 from pygit2 import init_repository
 from pytest import mark, raises
@@ -22,7 +22,7 @@ def test_loading_settings_does_not_create_the_user_config_dir(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     user_dir = tmp_path / "user"
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(user_dir))
     settings = DeckSettings.from_yaml(_deck_dir(tmp_path))
     assert settings.paths.user_config_dir == user_dir.resolve()
     assert not user_dir.exists()

@@ -13,7 +13,7 @@ from subprocess import run as run_process
 from time import sleep, time
 from typing import Any
 
-import appdirs
+import platformdirs
 from pygit2 import init_repository
 from pypdfium2 import PdfDocument
 from pytest import CaptureFixture, LogCaptureFixture, fixture, mark, raises
@@ -46,7 +46,7 @@ def working_dir(tmp_path: Path, monkeypatch: Any) -> Path:
     init_repository(str(tmp_dir))
     working_dir = tmp_dir / "company" / "abc"
     monkeypatch.chdir(working_dir)
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_user_dir))
     return working_dir
 
 

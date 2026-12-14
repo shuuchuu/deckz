@@ -2,7 +2,7 @@ from pathlib import Path
 from shutil import copytree
 from typing import Any
 
-import appdirs
+import platformdirs
 from pygit2 import init_repository
 
 from deckz.configuring import settings as settings_module
@@ -17,7 +17,7 @@ def test_all_deck_settings_skips_build_directories(
     init_repository(str(git_dir))
     user_dir = tmp_path / "user"
     user_dir.mkdir()
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(user_dir))
     deck_dir = git_dir / "company" / "abc"
     stale = deck_dir / ".build" / "old-harness"
     stale.mkdir(parents=True)

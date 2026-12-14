@@ -54,9 +54,9 @@ def default_user_config_dir() -> Path:
 
     if configured := environ.get(CONFIG_DIR_VARIABLE):
         return Path(configured).expanduser().resolve()
-    import appdirs
+    import platformdirs
 
-    return Path(appdirs.user_config_dir(app_name)).resolve()
+    return Path(platformdirs.user_config_dir(app_name)).resolve()
 
 
 class _Settings(BaseModel):

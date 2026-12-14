@@ -19,11 +19,11 @@ def _frame(title: str) -> str:
 
 @fixture
 def working_dir(tmp_path: Path, monkeypatch: Any) -> Iterator[Path]:
-    import appdirs
+    import platformdirs
     from pygit2 import init_repository
 
     init_repository(str(tmp_path))
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
 
     shared = tmp_path / "content"
     # A single section definition, never duplicated for English: only the

@@ -7,7 +7,7 @@ from pathlib import Path
 from shutil import copytree, move
 from typing import Any
 
-import appdirs
+import platformdirs
 from pygit2 import init_repository
 from pypdfium2 import PdfDocument
 from pytest import fixture, raises
@@ -26,7 +26,7 @@ def _make_repo(tmp_path: Path, monkeypatch: Any) -> Path:
     copytree(data_dir, tmp_dir)
     move(tmp_dir / "user-variables.yml", tmp_user_dir / "variables.yml")
     init_repository(str(tmp_dir))
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_user_dir))
     return tmp_dir
 
 

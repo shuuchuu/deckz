@@ -33,14 +33,14 @@ def _git(repo: Path, *args: str) -> str:
 
 @fixture
 def repo(tmp_path: Path, monkeypatch: Any) -> Path:
-    import appdirs
+    import platformdirs
 
     root = tmp_path / "repo"
     copytree(Path(__file__).parent / "test_cli", root)
     user_dir = tmp_path / "user"
     user_dir.mkdir()
     (root / "user-variables.yml").rename(user_dir / "variables.yml")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     _git(root, "init", "--quiet", "-b", "main")
     _git(root, "add", ".")
     _git(root, "commit", "--quiet", "-m", "Start")

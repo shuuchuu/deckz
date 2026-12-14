@@ -14,14 +14,14 @@ from deckz.scaffolding import new_deck, new_lab, new_section
 
 @fixture
 def repo(tmp_path: Path, monkeypatch: Any) -> Path:
-    import appdirs
+    import platformdirs
 
     root = tmp_path / "repo"
     copytree(Path(__file__).parent / "test_cli", root)
     user_dir = tmp_path / "user"
     user_dir.mkdir()
     (root / "user-variables.yml").rename(user_dir / "variables.yml")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     init_repository(str(root))
     monkeypatch.chdir(root)
     return root

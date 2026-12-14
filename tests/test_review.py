@@ -47,14 +47,14 @@ def repo(tmp_path: Path, monkeypatch: Any) -> Path:
     # test_cli's repository, with a shared section `sec` (and its subsection
     # `sec/sub`) that two decks use: `company/abc` its `light` flavor (a.md),
     # `company/two` its `full` one (a.md, b.md, sub/c.md).
-    import appdirs
+    import platformdirs
 
     root = tmp_path / "repo"
     copytree(Path(__file__).parent / "test_cli", root)
     user_dir = tmp_path / "user"
     user_dir.mkdir()
     (root / "user-variables.yml").rename(user_dir / "variables.yml")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     deckz_yml = root / "deckz.yml"
     deckz_yml.write_text(
         deckz_yml.read_text(encoding="utf8") + "review:\n  dir: reviews\n",

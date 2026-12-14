@@ -236,11 +236,11 @@ def test_publish_sends_the_files_to_their_own_remote(tmp_path: Path) -> None:
 def test_publish_command_refuses_a_notebook_with_check_problems(
     tmp_path: Path, monkeypatch: Any, caplog: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     remote, work = _make_repos(tmp_path)
 
     with raises(SystemExit) as exc_info:
@@ -277,11 +277,11 @@ def test_publish_gives_git_s_reason_for_a_refused_push(tmp_path: Path) -> None:
 def test_publish_command_names_a_missing_remote_and_its_fix(
     tmp_path: Path, monkeypatch: Any, caplog: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     _remote, work = _make_repos(tmp_path)
     _git(work, "remote", "remove", "labs")
     (work / "deckz.yml").write_text(
@@ -323,11 +323,11 @@ def _published_cell(work: Path) -> str:
 def test_publish_command_publishes_the_upstream_s_notebooks_from_a_stale_worktree(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     _remote, work = _make_repos(tmp_path)
     _with_origin(tmp_path, work)
     stale = tmp_path / "work--stale"
@@ -343,11 +343,11 @@ def test_publish_command_publishes_the_upstream_s_notebooks_from_a_stale_worktre
 def test_publish_command_refuses_lab_commits_not_pushed(
     tmp_path: Path, monkeypatch: Any, caplog: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     remote, work = _make_repos(tmp_path)
     _with_origin(tmp_path, work)
     _commit_notebook(work, "local", "Improve the demo, not pushed")
@@ -406,11 +406,11 @@ def test_publish_replaces_an_older_published_version(tmp_path: Path) -> None:
 def test_publish_command_checks_the_upstream_s_notebooks_when_they_differ(
     tmp_path: Path, monkeypatch: Any, caplog: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     remote, work = _make_repos(tmp_path)
     _with_origin(tmp_path, work)
     stale = tmp_path / "work--stale"

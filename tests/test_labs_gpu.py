@@ -781,9 +781,9 @@ def test_vast_backend_needs_the_vastai_cli(
 def test_cli_report_plain(
     repo: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
 ) -> None:
-    import appdirs
+    import platformdirs
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(repo))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(repo))
     monkeypatch.chdir(repo)
     _executed(repo / ".run" / "gpu" / "main" / "out")
 
@@ -981,9 +981,9 @@ def test_queue_again_clears_the_earlier_results(repo: Path) -> None:
 
 
 def _watched(repo: Path, monkeypatch: MonkeyPatch, polls: list[Any]) -> None:
-    import appdirs
+    import platformdirs
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(repo))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(repo))
     monkeypatch.chdir(repo)
     machine_dir = repo / ".run" / "gpu" / "main"
     machine_dir.mkdir(parents=True)

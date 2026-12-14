@@ -3,7 +3,7 @@ from os import environ
 from pathlib import Path
 from typing import Any
 
-import appdirs
+import platformdirs
 from fastapi.testclient import TestClient
 from pytest import fixture
 from studioz.app import create_app
@@ -16,7 +16,7 @@ def _isolated(tmp_path: Path, monkeypatch: Any, tmp_path_factory: Any) -> None:
     # hook's GIT_* variables (deckz's pre-commit runs the tests) may reach
     # the test's repository.
     user_dir = tmp_path / "isolated-user-config"
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     for name in [n for n in environ if n.startswith(("DECKZ_", "GIT_"))]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("config")))

@@ -1,7 +1,7 @@
 from json import loads
 from pathlib import Path
 
-import appdirs
+import platformdirs
 from pygit2 import init_repository
 from pytest import CaptureFixture, MonkeyPatch, raises
 
@@ -33,7 +33,7 @@ def _repo(tmp_path: Path, monkeypatch: MonkeyPatch) -> Path:
     git_dir = tmp_path
     init_repository(str(git_dir))
     monkeypatch.setattr(
-        appdirs, "user_config_dir", lambda *a, **k: str(tmp_path / "userconfig")
+        platformdirs, "user_config_dir", lambda *a, **k: str(tmp_path / "userconfig")
     )
 
     _write(git_dir / "variables.yml", "theme: dark\n")
@@ -108,7 +108,7 @@ def test_check_variables_clean_repo_has_no_findings(
     git_dir = tmp_path
     init_repository(str(git_dir))
     monkeypatch.setattr(
-        appdirs, "user_config_dir", lambda *a, **k: str(tmp_path / "userconfig")
+        platformdirs, "user_config_dir", lambda *a, **k: str(tmp_path / "userconfig")
     )
     _write(
         git_dir / "templates" / "jinja2" / "env.py",

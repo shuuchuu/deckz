@@ -384,11 +384,11 @@ def test_differing_sources_names_the_scene_sources_another_commit_has_otherwise(
 def test_publish_command_refuses_scene_sources_other_than_the_upstream_s(
     tmp_path: Path, monkeypatch: Any, caplog: Any
 ) -> None:
-    import appdirs
+    import platformdirs
 
     from deckz.cli import main
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(tmp_path))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(tmp_path))
     remote, work = _make_repos(tmp_path)
     origin = tmp_path / "origin.git"
     _git(tmp_path, "init", "--bare", "-b", "main", str(origin))

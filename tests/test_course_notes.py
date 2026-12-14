@@ -3,7 +3,7 @@ from pathlib import Path
 from shutil import copytree
 from typing import Any
 
-import appdirs
+import platformdirs
 from pygit2 import init_repository
 from pypdfium2 import PdfDocument
 from pytest import CaptureFixture, approx, fixture, raises
@@ -46,7 +46,7 @@ def repo(tmp_path: Path, monkeypatch: Any) -> Path:
     user_dir = tmp_path / "user"
     user_dir.mkdir()
     monkeypatch.chdir(repo / "company" / "abc")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(user_dir))
     return repo
 
 

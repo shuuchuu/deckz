@@ -709,9 +709,9 @@ def test_dataset_links_reads_each_form_once() -> None:
 def test_check_names_files_and_is_opt_in(
     repo: Path, monkeypatch: Any, capsys: CaptureFixture[str]
 ) -> None:
-    import appdirs
+    import platformdirs
 
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda _: str(repo))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda _: str(repo))
     monkeypatch.chdir(repo)
     _write(repo / "course-notes" / "good.md", "# G\n\n```pycon\n>>> 1\n1\n```\n")
     _write(repo / "course-notes" / "bad.md", "# B\n\n```pycon\n>>> 1\n2\n```\n")

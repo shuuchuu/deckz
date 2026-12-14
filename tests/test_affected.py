@@ -13,7 +13,7 @@ from deckz.exceptions import DeckzError
 
 @fixture
 def bilingual(tmp_path: Path, monkeypatch: Any) -> DeckSettings:
-    import appdirs
+    import platformdirs
     from pygit2 import init_repository
 
     root = tmp_path / "repo"
@@ -21,7 +21,7 @@ def bilingual(tmp_path: Path, monkeypatch: Any) -> DeckSettings:
     user_dir = tmp_path / "user"
     user_dir.mkdir()
     (root / "user-variables.yml").rename(user_dir / "variables.yml")
-    monkeypatch.setattr(appdirs, "user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_, **__: str(user_dir))
     init_repository(str(root))
     return DeckSettings.from_yaml(root / "company" / "bilingual")
 

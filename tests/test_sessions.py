@@ -80,7 +80,7 @@ def repo(tmp_path: Path, monkeypatch: Any) -> Path:
             {"calendar_id": "someone@example.com", "title_pattern": _TITLE_PATTERN}
         ),
     )
-    monkeypatch.setattr("appdirs.user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr("platformdirs.user_config_dir", lambda *_, **__: str(user_dir))
     monkeypatch.chdir(repo)
     return repo
 
@@ -315,7 +315,7 @@ def _two_calendars(tmp_path: Path, monkeypatch: Any) -> None:
             }
         ),
     )
-    monkeypatch.setattr("appdirs.user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr("platformdirs.user_config_dir", lambda *_, **__: str(user_dir))
 
 
 _BY_CALENDAR = {
@@ -403,7 +403,7 @@ def test_calendar_id_and_calendars_together_are_invalid(
             }
         ),
     )
-    monkeypatch.setattr("appdirs.user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr("platformdirs.user_config_dir", lambda *_, **__: str(user_dir))
 
     with raises(CalendarError, match="calendar_id and calendars are both set"):
         read_calendar(GlobalSettings.from_yaml(repo))
@@ -586,7 +586,9 @@ def test_an_expired_token_is_refreshed_without_rewriting_it(
 def test_without_calendar_settings_reading_fails_with_the_fix(
     repo: Path, tmp_path: Path, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr("appdirs.user_config_dir", lambda *_, **__: str(tmp_path / "x"))
+    monkeypatch.setattr(
+        "platformdirs.user_config_dir", lambda *_, **__: str(tmp_path / "x")
+    )
 
     with raises(CalendarUnavailableError, match=r"calendar\.yml.*calendar_id"):
         read_calendar(GlobalSettings.from_yaml(repo))
@@ -597,7 +599,7 @@ def test_invalid_calendar_settings_name_the_file(
 ) -> None:
     user_dir = tmp_path / "bad"
     _write(user_dir / "calendar.yml", "title_pattern: '(?P<company>.*)'\n")
-    monkeypatch.setattr("appdirs.user_config_dir", lambda *_, **__: str(user_dir))
+    monkeypatch.setattr("platformdirs.user_config_dir", lambda *_, **__: str(user_dir))
 
     with raises(CalendarError, match=r"calendar\.yml is invalid"):
         read_calendar(GlobalSettings.from_yaml(repo))
