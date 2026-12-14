@@ -15,6 +15,7 @@ from .run_cache import in_shared_run, run_resource, shared
 
 if TYPE_CHECKING:
     from pydantic import BaseModel, ValidationError
+    from pydantic_core import ErrorDetails
 
     from .configuring.settings import DeckSettings
     from .exceptions import DeckzError
@@ -343,44 +344,103 @@ def invalid_file_message(
 ) -> str:
     """Say what is wrong with a file `model` failed to validate, one line per error.
 
+    Returns:
+        The message: `path`, then `invalid_lines`.
+    """
+    lines = invalid_lines(model, error.errors(include_url=False))
+    return "\n".join([f"{path} is invalid:", *lines])
+
+
+def invalid_lines(
+    model: "type[BaseModel]", errors: "Iterable[ErrorDetails]"
+) -> list[str]:
+    """One line per validation error of `model`, as `- where: what`.
+
     An unknown key is named with the keys expected where it is, and the \
     closest of them when one is close: `unknown key project_number: did you \
-    mean project?`.
+    mean project?`. Other errors keep pydantic's message.
 
     Returns:
-        The message.
+        The lines.
     """
     from difflib import get_close_matches
 
-    lines = [f"{path} is invalid:"]
-    for item in error.errors(include_url=False):
+    lines = []
+    for item in errors:
         where = ".".join(map(str, item["loc"]))
         if item["type"] != "extra_forbidden":
             lines.append(f"- {where}: {item['msg']}" if where else f"- {item['msg']}")
             continue
-        *parents, key = map(str, item["loc"])
+        *parents, key = item["loc"]
         expected = _model_keys(model, parents)
         line = f"- unknown key {where}"
-        if close := get_close_matches(key, expected, n=1):
-            line += f": did you mean {'.'.join([*parents, close[0]])}?"
+        if close := get_close_matches(str(key), expected, n=1):
+            line += f": did you mean {'.'.join(map(str, [*parents, close[0]]))}?"
         if expected:
             line += f" (expected: {', '.join(expected)})"
         lines.append(line)
-    return "\n".join(lines)
+    return lines
 
 
-def _model_keys(model: "type[BaseModel]", parents: Iterable[str]) -> list[str]:
-    # The keys of the model nested at `parents`, none past what isn't a model
-    # (a mapping's keys, a list's items).
+def _model_keys(model: "type[BaseModel]", parents: "Iterable[int | str]") -> list[str]:
+    # The keys of the model nested at `parents`, through the containers a
+    # field holds its models in: an item of a tuple or a list, a value of a
+    # mapping (whose index or key is then in `parents`), `X | None`. None past
+    # what isn't a model.
+    annotation: Any = model
+    for parent in parents:
+        if current := _model_in(annotation):
+            field = current.model_fields.get(str(parent))
+            if field is None:
+                return []
+            annotation = field.annotation
+        elif (held := _held_in(annotation)) is not None:
+            annotation = held  # `parent` is the index or the key of an item.
+        else:
+            return []
+    current = _model_in(annotation)
+    return list(current.model_fields) if current else []
+
+
+def _model_in(annotation: Any) -> "type[BaseModel] | None":
+    # The model `annotation` is, or the one model of a union.
+    from types import UnionType
+    from typing import Annotated, Union, get_args, get_origin
+
     from pydantic import BaseModel
 
-    current: Any = model
-    for parent in parents:
-        field = current.model_fields.get(parent)
-        current = None if field is None else field.annotation
-        if not (isinstance(current, type) and issubclass(current, BaseModel)):
-            return []
-    return list(current.model_fields)
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        return _model_in(get_args(annotation)[0])
+    if origin in (Union, UnionType):
+        models = [m for a in get_args(annotation) if (m := _model_in(a))]
+        return models[0] if len(models) == 1 else None
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation
+    return None
+
+
+def _held_in(annotation: Any) -> Any:
+    # What the items of a tuple or a list, the values of a mapping, or of the
+    # one such container of a union are, else None.
+    from collections.abc import Mapping, Sequence
+    from types import UnionType
+    from typing import Annotated, Union, get_args, get_origin
+
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        return _held_in(get_args(annotation)[0])
+    if origin in (Union, UnionType):
+        held = [h for a in get_args(annotation) if (h := _held_in(a)) is not None]
+        return held[0] if len(held) == 1 else None
+    if not isinstance(origin, type) or issubclass(origin, str):
+        return None
+    args = get_args(annotation)
+    if issubclass(origin, Mapping) and len(args) == 2:
+        return args[1]
+    if issubclass(origin, Sequence) and args:
+        return args[0]
+    return None
 
 
 def deck_name_from_dir(current_dir: Path) -> str:

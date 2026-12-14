@@ -7,15 +7,29 @@ This file is the handoff: what was found, what was decided, how to go about it.
 
 ## Status
 
-- [ ] 1. Worktree `../deckz-strict-settings`, branch `strict-settings`
-- [ ] 2. Base model and `studioz` field
-- [ ] 3. Messages naming the file, and the newer-deckz hint
-- [ ] 4. Tests (deckz's and studioz's fixtures included)
-- [ ] 5. Docs
-- [ ] 6. Trial on slides, every `deckz.yml`
-- [ ] 7. Tell the running slides sessions, ff-merge into `main`, archive this plan
+- [x] 1. Worktree `../deckz-strict-settings`, branch `strict-settings`
+- [x] 2. Base model and `studioz` field
+- [x] 3. Messages naming the file, and the newer-deckz hint
+- [x] 4. Tests (deckz's and studioz's fixtures included)
+- [x] 5. Docs
+- [x] 6. Trial on slides, every `deckz.yml`
+- [x] 7. Tell the running slides sessions (none was running), ff-merge into `main`, archive this plan
 
 The user pushes; don't.
+
+## Done (2026-12-14)
+
+- `_Settings` base (`extra="forbid", frozen=True`); `GlobalSettings.studioz: Any`.
+- `GlobalSettings.from_yaml` reports each error under the file its top-level key comes
+  from (the merge is shallow: the last file holding it), every merged file when none
+  does, in `utils.invalid_lines`' form, and ends on the newer-deckz hint when a key is
+  unknown. `_model_keys` follows models through tuples, mappings and `X | None`.
+- Found on the way: `GlobalSettings` would have refused a deck's paths (`pdf_dir`…) in
+  a `deckz.yml`; it drops `DeckPaths`' own keys before validating. An empty `paths:`
+  no longer crashes `from_yaml`.
+- Trial on slides (its only `deckz.yml` is the root's): `deckz show settings`,
+  `setup --check`, `check --plain`, `status --json`, `run --dry-run` in
+  `decks/eni/cv3` all pass; a scratch copy with a root and a deck typo names both files.
 
 ## What was found (2026-12-14)
 

@@ -197,8 +197,8 @@ and each row's `opens`, which a click opens in the editor beside the dashboard
 (`static/maintenance.js`; the editor pane is `_editor_pane.html`, shared with the deck
 and scene pages); a deck with nothing to open links to its page.
 `studioz.workflows` reads the workflows a workspace's own `deckz.yml` declares
-(`studioz.workflows`, its schema in studioz, refusing unknown keys; deckz ignores
-the section, which a deckz test keeps): each a form on the workspace page or a deck
+(`studioz.workflows`, its schema in studioz, refusing unknown keys; deckz declares
+the section as opaque, `GlobalSettings.studioz`, and never reads it): each a form on the workspace page or a deck
 page whose answers fill a prompt naming one of the repository's skills, sent to the
 conversation like a message; a file given goes into `.run/studioz/fichiers/`. The
 home page offers those of the main checkout's `HEAD` (read through git,

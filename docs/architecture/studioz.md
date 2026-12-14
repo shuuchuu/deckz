@@ -58,7 +58,9 @@ too:
   follows a `deckz run --watch`;
 - the message of a `deckz labs gpu pass` refused by its `--max-price`
   (`GpuPriceError`), from which studioz shows both prices;
-- the files a build records: `<main>.markers.json`, and the build directory's layout.
+- the files a build records: `<main>.markers.json`, and the build directory's layout;
+- `deckz.yml`'s `studioz` key, declared by `GlobalSettings` (which refuses unknown keys)
+  as an opaque value deckz never reads: studioz's own schema checks it.
 
 The repository is one uv workspace (`[tool.uv.workspace]`, a deliberate divergence
 from the Copier template): one `uv.lock`, studioz depends on deckz `{ workspace = true }`,

@@ -64,7 +64,7 @@ names the key you probably meant.
 |---|---|---|
 | `variables.yml` | Your own values the decks render with (your name, email…) | every build |
 | `.env` | Your defaults for `deckz run` and credentials ([above](#the-env-file)) | every command |
-| `deckz.yml` | Your settings, over the repository's `deckz.yml`: those of your machine | every command |
+| `deckz.yml` | Your settings, over the repository's `deckz.yml`: those of your machine. An unknown key fails every command, as in the repository's | every command |
 | `calendar.yml` | Your Google Calendar ([Sessions](sessions.md)) | `deckz sessions` |
 | `gdrive-secrets.json` | The OAuth client deckz signs in to Google Drive with | `deckz upload` |
 | `github-issues.yml` | Where to create issues | `deckz extras issue` |

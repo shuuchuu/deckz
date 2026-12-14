@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from functools import reduce
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, cast
 
 from pydantic import (
     AfterValidator,
@@ -20,7 +20,10 @@ from pydantic import (
 from .. import app_name
 from ..exceptions import InvalidConfigurationError
 from ..models import SCHEMA_VERSION, Lang, SchemaVersion
-from ..utils import dirs_hierarchy, get_git_dir, load_all_yamls
+from ..utils import dirs_hierarchy, get_git_dir, invalid_lines, load_yaml
+
+if TYPE_CHECKING:
+    from pydantic_core import ErrorDetails
 
 
 def _convert(input_value: str | Path, info: ValidationInfo) -> Path:
@@ -56,9 +59,20 @@ def default_user_config_dir() -> Path:
     return Path(appdirs.user_config_dir(app_name)).resolve()
 
 
+class _Settings(BaseModel):
+    """Base of every model of `deckz.yml`: frozen, refusing unknown keys.
+
+    At every level, so that a misspelled key is reported \
+    (`GlobalSettings.from_yaml` names its file) rather than leaving its \
+    setting at its default without a word.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
 # ruff: file-ignore[missing-f-string-syntax]
-class GlobalPaths(BaseModel):
-    model_config = ConfigDict(validate_default=True, frozen=True)
+class GlobalPaths(_Settings):
+    model_config = ConfigDict(validate_default=True)
     current_dir: _Path
     user_config_dir: _Path = Field(default_factory=default_user_config_dir)
     git_dir: _Path = Field(
@@ -108,8 +122,7 @@ class DeckPaths(GlobalPaths):
     drive_links: _Path = cast("Path", "{user_config_dir}/drive-links/{deck_path}.yml")
 
 
-class LabsGpuSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class LabsGpuSettings(_Settings):
     image: str = "us-docker.pkg.dev/colab-images/public/runtime"
     """Docker image the rented machine boots: Colab's own runtime by default \
     (the one Colab's local runtimes use), so the packages are Colab's."""
@@ -162,8 +175,7 @@ class LabsGpuSettings(BaseModel):
         return data
 
 
-class LabsRunSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class LabsRunSettings(_Settings):
     metadata_key: str = "shuuchuu.run"
     """Dotted path, under a notebook's own `metadata`, of what its runs need \
     (`deckz.labs.needs`).
@@ -183,8 +195,7 @@ class LabsRunSettings(BaseModel):
     run one at a time, across machines: the next one is held until then."""
 
 
-class LabsOutputsHook(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class LabsOutputsHook(_Settings):
     run: tuple[str, ...]
     """Command to run from the git root (no shell), given the notebook's \
     path, relative to the git root, as its last argument. It edits the \
@@ -195,18 +206,16 @@ class LabsOutputsHook(BaseModel):
     every notebook."""
 
 
-class LabsOutputsSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class LabsOutputsSettings(_Settings):
     hooks: dict[str, LabsOutputsHook] = Field(default_factory=dict)
     """Commands, by name, run in order on a notebook once `deckz labs \
     outputs` (or `deckz labs gpu pass --write-outputs`) wrote its outputs \
     back, e.g. to shrink what a library's outputs embed."""
 
 
-class RepoCloneSettings(BaseModel):
+class RepoCloneSettings(_Settings):
     """A GitHub repository next to this one, and its local clone."""
 
-    model_config = ConfigDict(frozen=True)
     repo: str
     """The repository on GitHub, as `owner/name`."""
     url: str | None = None
@@ -293,10 +302,9 @@ class LabRepoSettings(RepoCloneSettings):
         return bool(self.start)
 
 
-class PushSettings(BaseModel):
+class PushSettings(_Settings):
     """What `deckz push` pushes beyond deckz, the labs' repositories and this one."""
 
-    model_config = ConfigDict(frozen=True)
     repos: tuple[RepoCloneSettings, ...] = ()
     """Other repositories the content links to, which no lab holds (e.g. the \
     data sets labs download): `deckz push` pushes each branch of their clone \
@@ -305,8 +313,7 @@ class PushSettings(BaseModel):
     this one."""
 
 
-class LabsSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class LabsSettings(_Settings):
     id_metadata_key: str = "shuuchuu.id"
     """Dotted path, under a notebook's own `metadata`, of its published ID.
 
@@ -402,8 +409,7 @@ class LabsSettings(BaseModel):
         return next((repo for repo in self.repos if repo.lab == lab), None)
 
 
-class I18nSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class I18nSettings(_Settings):
     synced_at: str | None = None
     """Commit (sha or any revision git resolves) up to which every fr/en \
     pair is known to be in sync, e.g. where a repository moved to \
@@ -413,10 +419,9 @@ class I18nSettings(BaseModel):
     no trailers, yet their one-sided changes were already settled."""
 
 
-class FindingOutcomes(BaseModel):
+class FindingOutcomes(_Settings):
     """The words of a finding's outcome, each written emphasized (`*word*`)."""
 
-    model_config = ConfigDict(frozen=True)
     open: str
     """Still to do, e.g. `ouvert`."""
     done: str
@@ -447,7 +452,7 @@ def _rubric_letters(rubrics: dict[str, str]) -> dict[str, str]:
     return rubrics
 
 
-class FindingsSettings(BaseModel):
+class FindingsSettings(_Settings):
     """The grammar of the review reports' findings (`deckz.analyzing.findings`).
 
     A finding is a top-level list item, under the findings heading, that \
@@ -456,7 +461,6 @@ class FindingsSettings(BaseModel):
     emphasized (`*ouvert*`).
     """
 
-    model_config = ConfigDict(frozen=True)
     heading: str
     """The text of the heading the findings are under, e.g. `Constats` \
     (any level: the findings run to the next heading of that level or \
@@ -481,14 +485,13 @@ class FindingsSettings(BaseModel):
         return self
 
 
-class ReviewRule(BaseModel):
+class ReviewRule(_Settings):
     """A rule added after files were reviewed: those reviewed before it are due.
 
     A file it covers whose review predates `since` is *due*: reviewed at \
     its version, but not against this rule (`deckz review status`).
     """
 
-    model_config = ConfigDict(frozen=True)
     paths: str
     """The files it covers: a glob relative to the git root, `**` for any \
     depth (`PurePosixPath.full_match`), e.g. `course-notes/**`."""
@@ -502,7 +505,7 @@ class ReviewRule(BaseModel):
     hierarchy rules (main thread first, details in an aside)`."""
 
 
-class DatedFactsSettings(BaseModel):
+class DatedFactsSettings(_Settings):
     """When the dated facts of a section's report are due for a check again.
 
     A shared section's report says when its dated facts (versions, prices, \
@@ -515,7 +518,6 @@ class DatedFactsSettings(BaseModel):
     `deckz review dated-facts` prints their lists.
     """
 
-    model_config = ConfigDict(frozen=True)
     line: str
     """The start of the line giving the date, e.g. `State of the art \
     checked on` (the date follows it, after a space)."""
@@ -533,10 +535,9 @@ class DatedFactsSettings(BaseModel):
     no list is read, and the `review-facts-list` check passes."""
 
 
-class ReviewSettings(BaseModel):
+class ReviewSettings(_Settings):
     """The review registry of `deckz review` (`deckz.analyzing.review`)."""
 
-    model_config = ConfigDict(frozen=True)
     dir: str | None = None
     """Directory of the review reports, relative to the git root, e.g. \
     `docs/qa`: every Markdown file under it, at any depth, is a report, \
@@ -569,7 +570,7 @@ def _casefold_unique[T](mapping: dict[str, T]) -> dict[str, T]:
     return mapping
 
 
-class CatalogIntra(BaseModel):
+class CatalogIntra(_Settings):
     """INTRA sessions taught with their catalog's deck, as it is.
 
     Named without their client: the company and training code of their \
@@ -577,7 +578,6 @@ class CatalogIntra(BaseModel):
     INTRA of that training (e.g. a client's recurring sessions).
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
     company: str
     """The company of the session's title, casing ignored (a key of \
     `companies`)."""
@@ -588,7 +588,7 @@ class CatalogIntra(BaseModel):
     of the training (a deck's own `calendar` claim still wins)."""
 
 
-class SessionsSettings(BaseModel):
+class SessionsSettings(_Settings):
     """Which deck each session of the user's calendar teaches (`deckz sessions`).
 
     A session's title names a company and a training code (the user's \
@@ -602,7 +602,6 @@ class SessionsSettings(BaseModel):
     differ from the catalog's. Nothing here names a client.
     """
 
-    model_config = ConfigDict(frozen=True)
     companies: Annotated[dict[str, str | None], AfterValidator(_casefold_unique)] = {}
     """Each calendar company key, casing ignored, and its catalog directory \
     relative to the git root (e.g. `{orsys: decks/orsys}`), or null for a \
@@ -644,8 +643,7 @@ class SessionsSettings(BaseModel):
         return self
 
 
-class ChecksSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class ChecksSettings(_Settings):
     opt_in: tuple[str, ...] = ()
     """Checks `deckz check` runs only when named, e.g. `deckz check lab-outputs`.
 
@@ -728,7 +726,7 @@ class ChecksSettings(BaseModel):
         return name not in (DEFERRED if self.deferred is None else self.deferred)
 
 
-class DatasetsSettings(BaseModel):
+class DatasetsSettings(_Settings):
     """The repository holding the data sets course notes chapters read.
 
     A chapter links each file or directory it reads to that repository \
@@ -740,14 +738,13 @@ class DatasetsSettings(BaseModel):
     missing or behind its upstream.
     """
 
-    model_config = ConfigDict(frozen=True)
     url: str
     """Its web address (`https://github.com/<owner>/<repository>`)."""
     path: str = "{git_dir}/../datasets"
     """Its local clone; `{git_dir}` stands for the repository's root."""
 
 
-class CourseNotesCodeSettings(BaseModel):
+class CourseNotesCodeSettings(_Settings):
     """How `deckz check course-notes-code` runs the chapters' Python code.
 
     Each chapter runs in a process of its own, in a scratch working \
@@ -755,7 +752,6 @@ class CourseNotesCodeSettings(BaseModel):
     compared with the outputs it shows (see `deckz.code_runner`).
     """
 
-    model_config = ConfigDict(frozen=True)
     python: tuple[str, ...] = ()
     """The command running Python with the libraries the chapters use, at \
     the versions their labs use; deckz adds the runner script and its \
@@ -802,7 +798,7 @@ class CourseNotesCodeSettings(BaseModel):
     """The data sets repository chapters link to, if any."""
 
 
-class CourseNotesSettings(BaseModel):
+class CourseNotesSettings(_Settings):
     """A deck's course notes, built by `deckz run course-notes`.
 
     A deck's written-out reference, one chapter per content file: the chapter \
@@ -811,7 +807,6 @@ class CourseNotesSettings(BaseModel):
     `deckz.course_notes`).
     """
 
-    model_config = ConfigDict(frozen=True)
     skip: tuple[str, ...] = ()
     """Content files that have no chapter, on purpose (a deck's practical \
     information, lab frames, quizzes): patterns on their paths relative to \
@@ -829,8 +824,7 @@ class CourseNotesSettings(BaseModel):
     """How `deckz check course-notes-code` runs the chapters' code."""
 
 
-class VideosSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class VideosSettings(_Settings):
     publish_remote: str = "videos"
     """Git remote `deckz videos publish` force-pushes the published renders to."""
     publish_branch: str = "main"
@@ -845,8 +839,7 @@ class VideosSettings(BaseModel):
     """Warn, but still publish, a render over this size, in MB."""
 
 
-class SetupRequirement(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class SetupRequirement(_Settings):
     command: str
     """Executable that must be on the `PATH`."""
     why: str
@@ -855,8 +848,7 @@ class SetupRequirement(BaseModel):
     """How to install it, e.g. `apt install poppler-utils`."""
 
 
-class SetupStep(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class SetupStep(_Settings):
     name: str
     """What the step does, shown in `deckz setup`'s report."""
     run: tuple[str, ...]
@@ -872,8 +864,7 @@ class SetupStep(BaseModel):
     every time, and `--check` can only report it as to run."""
 
 
-class SetupSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class SetupSettings(_Settings):
     requires: tuple[SetupRequirement, ...] = ()
     """Executables the repository needs besides deckz's own (pandoc, git)."""
     steps: tuple[SetupStep, ...] = ()
@@ -887,8 +878,7 @@ class SetupSettings(BaseModel):
     missing ones, and leaves one already there alone, whatever its URL."""
 
 
-class WorktreeSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class WorktreeSettings(_Settings):
     seed: tuple[str, ...] = ()
     """Paths, relative to the git root, whose ignored files (the builds a \
     fresh checkout lacks, e.g. rendered figures and videos) `deckz worktree \
@@ -899,7 +889,7 @@ class WorktreeSettings(BaseModel):
     which every session shares (see `deckz.agent_checkouts`)."""
 
 
-class CiLabsSettings(BaseModel):
+class CiLabsSettings(_Settings):
     """The labs the scheduled CI job runs every Sunday (`deckz labs check`).
 
     In an environment of their own, apart from the repository's (which \
@@ -915,7 +905,6 @@ class CiLabsSettings(BaseModel):
     libraries with `!pip install` unless `packages` has them).
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
     notebooks: tuple[str, ...] = Field(min_length=1)
     """Notebooks to run, or directories searched recursively for them, \
     relative to the repository's root (a lab's directory runs both of its \
@@ -947,8 +936,7 @@ class CiLabsSettings(BaseModel):
         return self
 
 
-class CiSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class CiSettings(_Settings):
     deckz_repository: str | None = None
     """GitHub repository (`owner/name`) of the deckz the repository installs \
     from a sibling checkout (a uv path dependency on `../deckz`): the workflow \
@@ -1007,8 +995,7 @@ class CiSettings(BaseModel):
     breaks or deprecates in them. Unset, no lab runs in CI."""
 
 
-class GlobalSettings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+class GlobalSettings(_Settings):
     schema_version: SchemaVersion = SCHEMA_VERSION
     """Version of the `deckz.yml` format."""
     typst_parallel_compilations: int = Field(default=1, ge=1)
@@ -1109,6 +1096,10 @@ class GlobalSettings(BaseModel):
     """What `deckz worktree add` brings into a new worktree."""
     ci: CiSettings = Field(default_factory=CiSettings)
     """What `deckz hooks install --ci`'s workflow runs and needs."""
+    studioz: Any = None
+    """The repository's workflows for studioz, which reads and checks them \
+    itself (studioz's README, "Workflows"). deckz doesn't read them: it \
+    declares the key only so as not to refuse it."""
     paths: GlobalPaths
 
     @classmethod
@@ -1130,26 +1121,80 @@ class GlobalSettings(BaseModel):
         resolved_path = path.resolve()
         git_dir = (get_git_dir(resolved_path) if git_dir is None else git_dir).resolve()
         user_config_dir = default_user_config_dir()
+        files = [
+            d
+            for p in dirs_hierarchy(git_dir, user_config_dir, resolved_path)
+            if (d := p / "deckz.yml").is_file()
+        ]
+        loaded = [(file, load_yaml(file) or {}) for file in files]
         content: dict[str, Any] = reduce(
-            lambda a, b: {**a, **b},
-            load_all_yamls(
-                d
-                for p in dirs_hierarchy(git_dir, user_config_dir, resolved_path)
-                if (d := p / "deckz.yml").is_file()
-            ),
-            {},
+            lambda a, b: {**a, **b}, (data for _, data in loaded), {}
         )
-        # Pass what was just discovered rather than letting validation look
-        # it up again.
-        paths = content.setdefault("paths", {})
-        paths.setdefault("current_dir", path)
-        paths.setdefault("git_dir", git_dir)
-        paths.setdefault("user_config_dir", user_config_dir)
+        paths = content.get("paths") or {}
+        if isinstance(paths, dict):
+            if cls.model_fields["paths"].annotation is not DeckPaths:
+                # A deck's paths (`pdf_dir`…) are valid in any deckz.yml:
+                # only the settings of a deck use them.
+                deck_only = DeckPaths.model_fields.keys() - GlobalPaths.model_fields
+                paths = {k: v for k, v in paths.items() if k not in deck_only}
+            # Pass what was just discovered rather than letting validation
+            # look it up again.
+            content["paths"] = {
+                "current_dir": path,
+                "git_dir": git_dir,
+                "user_config_dir": user_config_dir,
+                **paths,
+            }
         try:
             return cls.model_validate(content)
         except ValidationError as e:
-            msg = f"invalid deckz.yml settings:\n{e}"
-            raise InvalidConfigurationError(msg) from e
+            raise InvalidConfigurationError(_invalid_message(cls, loaded, e)) from e
+
+
+_NEWER_DECKZ_HINT = (
+    "A key deckz doesn't know may also come from a newer deckz than yours: "
+    "update it (`git pull` in deckz's checkout, then `uv sync` in the "
+    "repository; or `uv sync --upgrade-package deckz` if it comes from a "
+    "package index)."
+)
+
+
+def _invalid_message(
+    model: type[GlobalSettings],
+    loaded: list[tuple[Path, Any]],
+    error: ValidationError,
+) -> str:
+    """Say what is wrong in the merged `deckz.yml` files, file by file.
+
+    The merge being shallow, a top-level key's whole value comes from the \
+    last file holding it: an error is reported under that file, or under \
+    every file merged when none holds its key (a required one missing).
+
+    Returns:
+        The message, ending on how to update deckz when a key is unknown: \
+        a repository may use a key its contributor's deckz is too old for.
+    """
+    files = [file for file, _ in loaded]
+    by_file: dict[Path | None, list[ErrorDetails]] = {}
+    for item in error.errors(include_url=False):
+        key = item["loc"][0] if item["loc"] else None
+        holders = [
+            file for file, data in loaded if isinstance(data, dict) and key in data
+        ]
+        by_file.setdefault(holders[-1] if holders else None, []).append(item)
+    parts = ["invalid deckz.yml settings:"]
+    for file in [*files, None]:
+        if items := by_file.get(file):
+            merged = ", ".join(map(str, files)) or "no deckz.yml"
+            title = (
+                f"{file} is invalid:"
+                if file
+                else f"the settings merged from {merged} are invalid:"
+            )
+            parts.extend([title, *invalid_lines(model, items)])
+    if any(i["type"] == "extra_forbidden" for items in by_file.values() for i in items):
+        parts.append(_NEWER_DECKZ_HINT)
+    return "\n".join(parts)
 
 
 class DeckSettings(GlobalSettings):

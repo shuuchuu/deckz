@@ -80,7 +80,7 @@ the whole machine.
 ## Workflows
 
 A repository offers its routine agent work as workflows, in its `deckz.yml`
-(deckz ignores the section):
+(deckz declares the section but never reads it):
 
 ```yaml
 studioz:

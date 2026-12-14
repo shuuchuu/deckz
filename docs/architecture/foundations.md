@@ -20,7 +20,18 @@ as a template string, such as `"{git_dir}/content"`, is resolved against the fie
 computed before it (a `BeforeValidator`, `_convert`/`_Path`). `deckz.yml` is merged from three places, in order: the repository's
 root, the user's config directory, then each directory from the root down to the
 current one (`utils.dirs_hierarchy`). So a company or a deck can override a setting by
-placing a `deckz.yml` deeper in the tree.
+placing a `deckz.yml` deeper in the tree. The merge is shallow: a top-level key's whole
+value comes from the deepest file setting it.
+
+Every model derives from `_Settings`, frozen and refusing unknown keys (`extra="forbid"`),
+at every level: a misspelled key is an error, not a setting left at its default without
+a word. The files are merged before validation, so `from_yaml` reports each error under
+the file its top-level key comes from, in `utils.invalid_lines`' form (the key, the
+closest expected one, the keys expected there), and ends an unknown key's message with how
+to update deckz: a repository may already use a key the contributor's deckz is too old to
+know. A deck's paths (`DeckPaths`) are valid in any `deckz.yml`: `GlobalSettings` drops
+them before validating. The `studioz` key is declared as opaque (`Any`): studioz reads and
+checks its workflows itself.
 
 | Settings | Scope | Used by |
 |---|---|---|
@@ -61,7 +72,8 @@ only when it changed, `file_lock`, `sync_tree`, YAML loading, finding the git ro
 importing a module from a path, the content files of a repository. `load_user_file`
 reads a file the user writes in their config directory into its model, which forbids
 unknown keys: `invalid_file_message` names a misspelled key with the closest expected
-one, rather than letting it be dropped without a word. Its deck parsing
+one, rather than letting it be dropped without a word (its lines, `invalid_lines`, also
+report `deckz.yml`'s errors, following models through tuples, mappings and `X | None`). Its deck parsing
 helpers (`parse_deck`, `all_decks`, `all_deck_settings`) belong to a higher layer (see
 [Known exceptions](index.md#known-exceptions)). A new helper about one domain goes in
 that domain's module, not here.

@@ -12,9 +12,9 @@ what to work on, never how (the plan's "Drift"). Inputs are `text` (a line),
 The workspace's own `deckz.yml` declares them, read at each page: a branch
 may add one with its skill. The home page offers those of the main
 checkout's `HEAD` (`declared_at`), which a new workspace starts from. deckz
-ignores the section (its settings ignore keys they don't know, which a deckz
-test keeps); its schema lives here, and refuses unknown keys so that a typo
-shows instead of being dropped.
+declares the section without reading it (`GlobalSettings.studioz`: its
+settings refuse keys they don't know); its schema lives here, and refuses
+unknown keys so that a typo shows instead of being dropped.
 """
 
 import json

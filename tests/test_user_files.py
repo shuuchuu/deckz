@@ -108,8 +108,6 @@ def test_the_deckz_yml_example_holds_settings(tmp_path: Path) -> None:
     from deckz.utils import load_yaml
 
     data = load_yaml(_EXAMPLES / "deckz.yml")
-    # GlobalSettings ignores an unknown key: check them here.
-    assert set(data) <= set(GlobalSettings.model_fields)
     GlobalSettings.model_validate(
         {
             **data,

@@ -463,8 +463,17 @@ typst_ignore_system_fonts: true
 config directory (XDG-compliant, e.g.
 `$HOME/.config/deckz/deckz.yml` on GNU/Linux, or the directory the
 `DECKZ_CONFIG_DIR` environment variable names), and from the current
-directory (and its ancestors up to the git root). Run
-`deckz show settings` to inspect the resolved result.
+directory (and its ancestors up to the git root). The merge is shallow: a
+top-level key (`labs`, `ci`…) set in a deeper file replaces the whole of
+it. Run `deckz show settings` to inspect the resolved result.
+
+An unknown key, at any level, is an error naming its file, the key it
+probably meant and the keys expected there; every command refuses to run
+until it's fixed. If the key is right but comes from a newer deckz than
+yours (the repository adopted it), update deckz: `git pull` in deckz's
+checkout then `uv sync`, or `uv sync --upgrade-package deckz`. The one
+key deckz doesn't read is `studioz`, the repository's workflows for
+studioz, which checks them itself.
 
 ### `variables.yml`
 
