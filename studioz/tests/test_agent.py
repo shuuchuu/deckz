@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep, time
-from typing import Any
+from typing import Any, ClassVar
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -1776,57 +1776,81 @@ def test_the_windows_are_kept_across_restarts(tmp_path: Path) -> None:
 class DeferringClient:
     """Stands for Claude Code with studioz's hook deferring questions.
 
-    `demande plus tard` ends the turn on a deferred question; a client
-    resuming the session runs that call again through `can_use_tool` (as
-    Claude Code 2.1.283 does) before answering the prompt.
+    `demande plus tard` ends the turn on a deferred question. A client resuming
+    the session runs that call again as it starts, unasked, and ends that turn
+    (as Claude Code 2.1.283 and 2.1.332 do): through studioz's hook again first
+    (as 2.1.332 sometimes does), then `can_use_tool`. Only then does it read a
+    prompt, which it answers in a turn of its own.
     """
 
     pending: dict[str, Any] | None = None
+    prompts: ClassVar[list[str]] = []
+    """Every prompt sent, by any client."""
+    refused: ClassVar[list[PermissionResultDeny]] = []
+    """The resumed calls `can_use_tool` refused."""
 
     def __init__(self, options: ClaudeAgentOptions) -> None:
         self.options = options
-        self.prompts: list[str] = []
+        self.resuming = DeferringClient.pending if options.resume else None
 
     async def connect(self) -> None:
         pass
 
     async def query(self, prompt: str) -> None:
-        self.prompts.append(prompt)
+        DeferringClient.prompts.append(prompt)
 
     async def set_model(self, model: str | None = None) -> None:
         pass
 
     async def receive_response(self) -> AsyncIterator[Any]:
-        pending = DeferringClient.pending
-        if pending and self.options.resume:
-            DeferringClient.pending = None
-            assert self.options.can_use_tool is not None
-            decision = await self.options.can_use_tool(
-                agent.ASK, _QUESTIONS, ToolPermissionContext(tool_use_id=pending["id"])
-            )
-            if isinstance(decision, PermissionResultAllow):
-                assert decision.updated_input is not None
-                yield _assistant(
-                    TextBlock(f"Reçu : {decision.updated_input['answers']}")
-                )
-            else:
-                yield _assistant(TextBlock(f"Refusé : {decision.message}"))
-        if self.prompts[-1] == "demande plus tard":
+        if self.resuming is not None:
+            pending, self.resuming = self.resuming, None
+            async for message in self._run_again(pending["id"]):
+                yield message
+            return
+        if DeferringClient.prompts[-1] == "demande plus tard":
             yield _assistant(ToolUseBlock("d1", agent.ASK, _QUESTIONS))
             DeferringClient.pending = {"id": "d1"}
-            yield _result(
-                stop_reason="tool_deferred",
-                deferred_tool_use=DeferredToolUse("d1", agent.ASK, _QUESTIONS),
-            )
+            yield _deferred()
             return
-        yield _assistant(TextBlock(f"Lu : {self.prompts[-1]}"))
+        yield _assistant(TextBlock(f"Lu : {DeferringClient.prompts[-1]}"))
         yield _result()
+
+    async def _run_again(self, call: str) -> AsyncIterator[Any]:
+        [*_, asks, _] = (self.options.hooks or {})["PreToolUse"]
+        assert asks.matcher == agent.ASK
+        hook_input: Any = {"tool_name": agent.ASK, "tool_input": _QUESTIONS}
+        if await asks.hooks[0](hook_input, call, {"signal": None}):
+            yield _deferred()
+            return
+        DeferringClient.pending = None
+        assert self.options.can_use_tool is not None
+        decision = await self.options.can_use_tool(
+            agent.ASK, _QUESTIONS, ToolPermissionContext(tool_use_id=call)
+        )
+        if isinstance(decision, PermissionResultAllow):
+            assert decision.updated_input is not None
+            yield _assistant(TextBlock(f"Reçu : {decision.updated_input['answers']}"))
+            yield _result()
+            return
+        assert isinstance(decision, PermissionResultDeny)
+        assert decision.interrupt
+        DeferringClient.refused.append(decision)
+        yield UserMessage([ToolResultBlock(call, decision.message, is_error=True)])
+        yield _result(reason="aborted_streaming", is_error=True)
 
     async def interrupt(self) -> None:
         pass
 
     async def disconnect(self) -> None:
         pass
+
+
+def _deferred() -> ResultMessage:
+    return _result(
+        stop_reason="tool_deferred",
+        deferred_tool_use=DeferredToolUse("d1", agent.ASK, _QUESTIONS),
+    )
 
 
 @fixture
@@ -1839,6 +1863,8 @@ def deferring(
         What starts it again, stopping the last one.
     """
     DeferringClient.pending = None
+    DeferringClient.prompts = []
+    DeferringClient.refused = []
     started: list[Any] = []
 
     def start() -> TestClient:
@@ -1896,11 +1922,16 @@ def test_a_deferred_question_survives_a_restart(
     assert [(e.kind, e.text) for e in again.entries][2:] == [
         ("person", "Quelle couleur ? → Rouge\nQuels fruits ? → Kiwi"),
         ("text", f"Reçu : {answers}"),
-        ("text", f"Lu : {agent.ANSWERED}"),
         ("end", "Terminé en 2 s"),
     ]
     assert again.question is None
     assert not (workspace / AGENT_DIR / "question.json").exists()
+    # The answers went through `can_use_tool`, with no message: a message would
+    # have been answered in a turn of its own, which the next one read as its own.
+    assert DeferringClient.prompts == ["demande plus tard"]
+    client.post(f"{BASE}/message", data={"message": "Suite"}, headers=ORIGIN)
+    _wait_idle(again)
+    assert [e.text for e in again.entries][-2:] == ["Lu : Suite", "Terminé en 2 s"]
 
 
 def test_a_message_instead_of_an_answer(
@@ -1910,8 +1941,11 @@ def test_a_message_instead_of_an_answer(
     conversation = _ask_later(client, workspace)
     client.post(f"{BASE}/message", data={"message": "Autre chose"}, headers=ORIGIN)
     _wait_idle(conversation)
-    assert [e.text for e in conversation.entries][-3:] == [
-        "Refusé : La personne a écrit un message au lieu de répondre.",
+    # The refusal ended the question's turn at once: only the message's shows.
+    [refused] = DeferringClient.refused
+    assert refused.message == "La personne a écrit un message au lieu de répondre."
+    assert [e.text for e in conversation.entries][2:] == [
+        "Autre chose",
         "Lu : Autre chose",
         "Terminé en 2 s",
     ]
@@ -1931,9 +1965,9 @@ def test_a_deferred_question_set_aside(
     assert again.question is None
     client.post(f"{BASE}/message", data={"message": "Suite"}, headers=ORIGIN)
     _wait_idle(again)
-    assert "Refusé : La personne a écarté la question." in [
-        e.text for e in again.entries
-    ]
+    [refused] = DeferringClient.refused
+    assert refused.message == "La personne a écarté la question."
+    assert [e.text for e in again.entries][-2:] == ["Lu : Suite", "Terminé en 2 s"]
 
 
 def test_a_new_conversation_forgets_the_question(

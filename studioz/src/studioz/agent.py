@@ -524,8 +524,8 @@ def _assistant(workspace: Path, message: AssistantMessage) -> list[Entry]:
     return found
 
 
-# How Claude Code (2.1.283) words a hook's refusal (studioz's own, `_refuse_git`,
-# or the repository's), and its own.
+# How Claude Code (2.1.283, still 2.1.332) words a hook's refusal (studioz's own,
+# `_refuse_git`, or the repository's), and its own.
 _HOOK_REFUSAL = re.compile(r"^PreToolUse:\w+ hook error:\s*")
 _REFUSAL = re.compile(
     r"^(?:Permission (?:for this|to) |Claude requested permissions"
@@ -723,8 +723,8 @@ def windows(info: RateLimitInfo) -> tuple[Window, ...]:
     """The usage windows a `RateLimitEvent` reports.
 
     Returns:
-        Them, from `unifiedWindows` (seen with Claude Code 2.1.283), else the one
-        the event is about.
+        Them, from `unifiedWindows` (seen with Claude Code 2.1.283 and 2.1.332),
+        else the one the event is about.
     """
     unified = (info.raw or {}).get("unifiedWindows") or {}
     found = tuple(
@@ -770,7 +770,9 @@ def usage_summary(
 
 
 ANSWERED = "(La personne a répondu à ta question depuis studioz.)"
-"""Sent with the answers to a deferred question, which resume its turn."""
+"""The turn the answers to a deferred question resume: Claude Code goes on with
+them as the session resumes, so this is sent only to a session that doesn't
+(`Conversation._replies`)."""
 
 RESUME = (
     "La limite d'utilisation de l'abonnement est passée : reprends là où tu "
@@ -941,20 +943,42 @@ async def _refuse_git(  # ruff: ignore[unused-async]
     }
 
 
-async def _defer_question(  # ruff: ignore[unused-async]
-    _input: HookInput, _tool_use_id: str | None, _context: HookContext
-) -> HookJSONOutput:
-    # The turn ends on the question, which then waits without a process,
-    # across studioz's restarts; the answers resume the session, where Claude
-    # Code runs the call again through `can_use_tool` (checked with 2.1.283:
-    # the hook doesn't run again). It only works for a call alone in its turn:
-    # otherwise Claude Code asks `can_use_tool` at once, which waits live.
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "defer",
+def _defer_questions(
+    resumed: str | None,
+) -> Callable[[HookInput, str | None, HookContext], Awaitable[HookJSONOutput]]:
+    """The hook deferring the agent's questions, but the one `resumed` holds.
+
+    The turn ends on the question, which then waits without a process, across
+    studioz's restarts; the answers resume the session, where Claude Code runs
+    the call again through `can_use_tool`. It only works for a call alone in its
+    turn: otherwise Claude Code asks `can_use_tool` at once, which waits live.
+
+    Claude Code 2.1.283 didn't run the hook again on the resumed call; 2.1.332
+    sometimes does (4 trials out of 7 on slides, never when the question came in
+    the session's first turn): deferred again, the turn would end at once, the
+    answers lost.
+
+    Args:
+        resumed: The deferred call the session resumes with, if any: let
+            through to `can_use_tool`, which has its answers.
+
+    Returns:
+        The hook.
+    """
+
+    async def defer(  # ruff: ignore[unused-async]
+        _input: HookInput, tool_use_id: str | None, _context: HookContext
+    ) -> HookJSONOutput:
+        if resumed is not None and tool_use_id == resumed:
+            return {}
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "defer",
+            }
         }
-    }
+
+    return defer
 
 
 async def _no_op(  # ruff: ignore[unused-async]
@@ -1055,6 +1079,7 @@ def options(
     ] = _deny,
     model: str = DEFAULT_MODEL,
     stderr: Callable[[str], None] | None = None,
+    resumed: str | None = None,
 ) -> ClaudeAgentOptions:
     """The agent's options in a workspace (see the module docstring).
 
@@ -1065,6 +1090,7 @@ def options(
             ask about, and answers the agent's questions; all denied by default.
         model: The model.
         stderr: What gets Claude Code's stderr, a line at a time.
+        resumed: The deferred question the session resumes with, if any.
 
     Returns:
         The options, resuming `resume` if given.
@@ -1096,7 +1122,7 @@ def options(
         hooks={
             "PreToolUse": [
                 HookMatcher(matcher="Bash", hooks=[_refuse_git]),
-                HookMatcher(matcher=ASK, hooks=[_defer_question]),
+                HookMatcher(matcher=ASK, hooks=[_defer_questions(resumed)]),
                 HookMatcher(matcher=None, hooks=[_no_op]),
             ]
         },
@@ -1529,21 +1555,43 @@ class Conversation:
         Nothing, unasked, when the person stopped the turn while Claude Code
         was starting: there was no turn to interrupt yet.
 
+        A session resumed on a deferred question first ends the turn the
+        question stopped: Claude Code runs the call again as it starts, unasked,
+        and the agent goes on (seen with 2.1.283 and 2.1.332). Answers need no
+        message then; asked anyway, the agent answered it as a second turn, which
+        the next one read as its own. A person's message instead of answers goes
+        once that turn is over, which the refusal ends at once (`_can_use_tool`).
+
         Yields:
             The SDK's messages, to the end of the turn.
         """
-        client = await self._connected()
+        resumed = self._pending() if self._client is None and self.session else None
+        client = await self._connected(resumed)
         if self._stopped:
             self._note = self._note or note
+            if resumed is not None:
+                # Nothing of the turn Claude Code started may be read as the next's.
+                await self._disconnect()
             stopped = "Arrêté avant de commencer : l'agent n'a pas reçu le message"
             await self._add(Entry("end", stopped))
             return
+        if resumed is not None:
+            answered = "answers" in resumed
+            async for message in client.receive_response():
+                if answered or not isinstance(message, ResultMessage):
+                    yield message
+            if answered:
+                self._note = self._note or note
+                return
         await client.query(f"{note}\n\n{prompt}" if note else prompt)
         async for message in client.receive_response():
             yield message
 
-    async def _connected(self) -> Client:
+    async def _connected(self, resumed: dict[str, Any] | None = None) -> Client:
         """Start Claude Code if needed, and put it on the turn's model.
+
+        Args:
+            resumed: The deferred question the session resumes with, if any.
 
         Returns:
             Its client.
@@ -1556,6 +1604,7 @@ class Conversation:
                     self._can_use_tool,
                     self._turn_model,
                     self._stderr.append,
+                    resumed=(resumed or {}).get("id"),
                 )
             )
             await client.connect()
@@ -1571,7 +1620,7 @@ class Conversation:
         Claude Code adds each turn to what the session spent, the turns of the
         processes before it included when it resumes the session (seen with
         2.1.283: a turn reading 45 k tokens from the cache reported 0.20 $, its
-        session's 0.19 $ before it plus its own).
+        session's 0.19 $ before it plus its own; still so with 2.1.332).
 
         Returns:
             The message, its `total_cost_usd` the turn's own.
@@ -1759,7 +1808,10 @@ class Conversation:
                 return PermissionResultAllow(
                     updated_input={**data, "answers": pending["answers"]}
                 )
-            return PermissionResultDeny(message=pending.get("declined") or _NO_ANSWER)
+            # Ends the turn: the person's message comes next (`_replies`).
+            return PermissionResultDeny(
+                message=pending.get("declined") or _NO_ANSWER, interrupt=True
+            )
         answers: asyncio.Future[dict[str, str] | None] = (
             asyncio.get_running_loop().create_future()
         )

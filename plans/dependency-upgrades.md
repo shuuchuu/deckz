@@ -84,7 +84,32 @@ what was found, what was decided, how to go about it.
       Trial on slides, studioz started from this worktree: `orsys/pyt`'s 626 pages
       drawn by pdf.js, a click opens the frame's source in the editor, highlighted;
       a lab's notebook typesets its 27 formulas, only in Markdown cells, no error.
-- [ ] 6. `claude-agent-sdk` (studioz), tried before it is pinned
+- [x] 6. `claude-agent-sdk` (studioz). Done 2026-12-14: pinned `== 0.2.189`
+      (2026-11-25, bundling Claude Code 2.1.332; 0.2.190 and later are inside the
+      cooldown). The SDK's own changes don't touch what studioz calls (the CLI's
+      version now read from its `init` message, settings that can't load now
+      raise, `client_app`, `on_failure` on hook matchers, typed hook outputs).
+      Tried for real on a slides workspace, studioz's `Conversation` driven
+      through each behaviour its comments tie to 2.1.283, against 0.2.160 too:
+      - Unchanged: a hook's refusal (`PreToolUse:Bash hook error:`, « Refusé par
+        studioz »), sandboxed commands, `unifiedWindows`, the session's cost
+        counted across processes, a stopped turn (`aborted_tools`), the login
+        check; studioz opens a deck and answers a message through its routes.
+      - **Regression**: resuming a session on an answered question, 2.1.332
+        sometimes runs studioz's `PreToolUse` hook on the call again (4 runs out
+        of 7, never when the question came in the session's first turn), which
+        deferred it again: the turn ended at
+        once and the answers were lost. The hook now lets that call through to
+        `can_use_tool` (`_defer_questions(resumed)`).
+      - **Found, older (2.1.283 too)**: Claude Code runs the deferred call as the
+        session resumes, unasked, and ends that turn itself; studioz then sent
+        `ANSWERED`, whose reply the next turn read as its own, every reply after
+        it one turn late. The same for a message written instead of an answer.
+        Now no message goes with answers, and a refused question ends its turn at
+        once (`interrupt`), the person's message sent after it.
+      - `DeferringClient`, the tests' Claude Code, now resumes as the real one does
+        (the hook run again, the turn ended before any prompt).
+      - Claude Code now blocks a lone `sleep N` (« use Monitor »); the agent goes on.
 - [ ] 7. Archive this plan
 
 One step per "go ahead". The user pushes (deckz before slides); don't.

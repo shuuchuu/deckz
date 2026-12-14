@@ -152,8 +152,11 @@ refusal (studioz's, a hook of the repository's, Claude Code's); any other is a m
 (`AskUserQuestion`) is a form in the panel: a `PreToolUse` hook defers it, so
 the turn ends on it and it waits in `.run/studioz/agent/question.json`, across
 restarts, until the answers resume the session, where Claude Code runs the call
-again through `can_use_tool` (a question alongside other tool calls can't be
-deferred: the turn then waits in `can_use_tool`). `studioz.checkpoints` snapshots the workspace's files around
+again through `can_use_tool` as it starts, unasked, and ends that turn: studioz
+sends no message with answers, and a person's message instead of them goes once the
+refusal ended that turn (`Conversation._replies`); the hook lets that call through,
+since Claude Code 2.1.332 may run it again (a question alongside other tool calls
+can't be deferred: the turn then waits in `can_use_tool`). `studioz.checkpoints` snapshots the workspace's files around
 each turn (a private index, trees under `refs/studioz/`), so that "Annuler ce
 tour" puts back what the last one changed. The panel shows the account's usage
 windows and each turn's usage (its model, and its cost: Claude Code reports what
