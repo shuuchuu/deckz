@@ -34,7 +34,13 @@ what was found, what was decided, how to go about it.
         `figures/plots/nn/data_augmentation.py` (`fromarray` on floats, `rotate`,
         `resize`): raised to `>= 13, < 14` in its lock commit; the figure renders
         pixel-identical.
-- [ ] 3. rich 15
+- [x] 3. rich 15. Done 2026-12-14: `rich >= 15, < 16`, locked 15.0.0 (released
+      2026-04-12). Its only breaking change drops Python 3.8. Its fixes (empty `print`
+      and `end`, `Text.from_ansi` newlines, `FileProxy.isatty`, inline code in
+      Markdown tables) change nothing deckz relies on. No other dependency caps rich.
+      Trial on slides: `setup --check`, `check --plain`, `status --json`,
+      `run --dry-run`, `show tree`/`settings`/`variables`, `--help`'s panels and the
+      error panel all render as before.
 - [ ] 4. cyclopts 5 (deckz and studioz)
 - [ ] 5. studioz's JavaScript: patch releases, then mathjax 4
 - [ ] 6. `claude-agent-sdk` (studioz), tried before it is pinned
