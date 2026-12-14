@@ -1,0 +1,74 @@
+# Dependency upgrades
+
+Bring deckz's and studioz's dependencies up to date after the switch from `appdirs`
+to `platformdirs` (commit `5280318`, slides `2658f8a02`). This file is the handoff:
+what was found, what was decided, how to go about it.
+
+## Status
+
+- [ ] 1. Relock within the current constraints (`uv lock --upgrade`), which also
+      replaces the yanked `av` 19.0.1
+- [ ] 2. pillow 13 (extras `labs`, `parity`)
+- [ ] 3. rich 15
+- [ ] 4. cyclopts 5 (deckz and studioz)
+- [ ] 5. studioz's JavaScript: patch releases, then mathjax 4
+- [ ] 6. `claude-agent-sdk` (studioz), tried before it is pinned
+- [ ] 7. Archive this plan
+
+One step per "go ahead". The user pushes (deckz before slides); don't.
+
+## How each step goes
+
+1. Worktree: `git worktree add ../deckz-deps-<step> -b deps-<step>` (this checkout is
+   live, see `CLAUDE.md`). Run `uv` with `env -u VIRTUAL_ENV`: the shell's
+   `VIRTUAL_ENV` points at the main checkout's `.venv`.
+2. Read the changelog between the locked and the new version before changing a cap;
+   note what breaks under the step, below.
+3. `uv run doit check` and `uv run doit test` in the worktree.
+4. Trial on slides with the worktree's deckz (a scratch environment, not slides'
+   `.venv`): at least `deckz setup --check`, `deckz check --plain`,
+   `deckz status --json`, `deckz run --dry-run` in a deck; for pillow, a labs and a
+   parity command; for studioz, start it and open a deck.
+5. Commit in the worktree, check `git -C ../slides status` is clean, ff-merge into
+   `main`, then at once `uv lock` in slides and commit its `uv.lock` (with slides'
+   `.venv/bin` first on `PATH`, or its python check fails spuriously). Remove the
+   worktree and the branch.
+6. A step that changes behavior (output, a check's verdict): tell the running slides
+   sessions (`ListAgents`, `SendMessage`) before merging.
+7. Tick the step here, with what was found, in the same commit as the change.
+
+## What was found (2026-12-14)
+
+`uv tree --outdated --depth 1`, from deckz's root:
+
+- **Yanked:** `av` 19.0.1 ("Memory corruption (double free) when decoding audio with
+  custom channel layouts. Use 19.0.2 or later"), transitive through `manim` (extra
+  `videos`). `uv lock` warns about it on every run. slides' lock likely holds it too:
+  its relock in step 1 fixes it there.
+- **Caps holding back a major:**
+  - `pillow >= 11, < 12` in extras `labs` and `parity`: locked 11.3.0, latest 13.0.0.
+    `manim`, `borb`, `moderngl-window`, `qrcode[pil]` depend on it as well: check
+    their own constraints accept 13 (`uv lock` will say).
+  - `rich >= 14, < 15`: locked 14.3.4, latest 15.0.0. Only the CLIs import `rich`
+    (an import-linter contract), so the change stays in `deckz.cli` and studioz's CLI.
+  - `cyclopts >= 4, < 5` in deckz and studioz: locked 4.25.3, latest 5.7.6. Every
+    command is registered with it: expect the most work here, and check `--help`'s
+    task groups and `docs/architecture/cli.md` still hold.
+  - `mathjax` 3.2.2 (studioz's `package.json`), latest 4.1.3: a new major of the
+    renderer of the decks' formulas in studioz.
+- **Pinned on purpose:** `claude-agent-sdk == 0.2.160`, latest 0.2.193. The comment
+  in `studioz/pyproject.toml` says why (it bundles the Claude Code the agent runs;
+  `can_use_tool` needing a `PreToolUse` hook, how an interrupted turn ends): try the
+  new version on those behaviors before pinning it.
+- **Minor and patch releases within the caps**, which step 1 takes: among others
+  `vastai` 1.0.9 → 1.14.0 (extra `gpu`), `fastapi` 0.143 → 0.168, `uvicorn`,
+  `pydantic` 2.13 → 2.14, `pygit2` 1.20 → 1.21, `typst` 0.15.0 → 0.15.2,
+  `watchfiles`, `platformdirs`, `playwright`, `manim` 0.21 → 0.22, Google clients,
+  and dev tools (`ruff` 0.17.1 → 0.17.7, `pyrefly` 1.4 → 1.5, `pytest`, `prek`,
+  `import-linter`, `mkdocs-material`). New `ruff`/`pyrefly` releases may flag new
+  findings: fix them in the same step.
+- **studioz's JavaScript** (`npm outdated` in `studioz/`): patch releases of the
+  CodeMirror packages (`@codemirror/*`, `@lezer/highlight`) and `pdfjs-dist`
+  6.3.289 → 6.5.438. Pin with `npm install --save-exact --before=<two weeks ago>`,
+  then `uv run doit vendor` (commits `studioz/src/studioz/static/vendor/`).
+- Nothing unmaintained left among the direct dependencies, as `appdirs` was.
