@@ -58,7 +58,10 @@ imports `models` only, for the deck a `DeckParsingError` carries.
 
 [`utils`][deckz.utils] holds helpers with no better home: atomic writes, copying a file
 only when it changed, `file_lock`, `sync_tree`, YAML loading, finding the git root,
-importing a module from a path, the content files of a repository. Its deck parsing
+importing a module from a path, the content files of a repository. `load_user_file`
+reads a file the user writes in their config directory into its model, which forbids
+unknown keys: `invalid_file_message` names a misspelled key with the closest expected
+one, rather than letting it be dropped without a word. Its deck parsing
 helpers (`parse_deck`, `all_decks`, `all_deck_settings`) belong to a higher layer (see
 [Known exceptions](index.md#known-exceptions)). A new helper about one domain goes in
 that domain's module, not here.

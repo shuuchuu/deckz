@@ -49,6 +49,9 @@ repository's scenes and templates (see [plugins](plugins.md)).
 | **Depends on** | `configuring`, `models`, `utils`, `exceptions`; the `deckz[extras]` dependencies |
 | **Never** | Is imported at module level outside `cli/extras/`, `cli/upload.py` and the optional parts of `labs`/`analyzing`. Those import it inside [`extras_imports`][deckz.extras.extras_imports], which turns a missing optional dependency into a `MissingExtraError` naming the extra to install |
 
+The user's `github-issues.yml` and `mails.yml` (`IssuesConfig`, `MailsConfig`) are read
+with `utils.load_user_file`: an unknown key is an error, as in `calendar.yml`.
+
 `extras.uploading` draws its own progress bars with `rich`, an exception to the
 `terminal` contract (see [Known exceptions](index.md#known-exceptions)).
 

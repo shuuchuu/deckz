@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 from .run_cache import in_shared_run, run_resource, shared
 
 if TYPE_CHECKING:
+    from pydantic import BaseModel, ValidationError
+
     from .configuring.settings import DeckSettings
     from .exceptions import DeckzError
     from .models import Lang, Node, ParsedDeck
@@ -301,6 +303,84 @@ def load_all_yamls(paths: Iterable[Path]) -> Iterator[Any]:
     for path in paths:
         with suppress(FileNotFoundError):
             yield load_yaml(path)
+
+
+def load_user_file[M: "BaseModel"](model: type[M], path: Path) -> M:
+    """Read a YAML file the user writes in their config directory (`mails.yml`…).
+
+    Its model should forbid unknown keys (`extra="forbid"`): a misspelled one \
+    is then reported rather than dropped (`invalid_file_message`).
+
+    Args:
+        model: What the file holds.
+        path: The file.
+
+    Returns:
+        Its content.
+
+    Raises:
+        InvalidConfigurationError: If it is missing, isn't valid YAML, or \
+            doesn't fit `model`.
+    """
+    from pydantic import ValidationError
+
+    from .exceptions import InvalidConfigurationError
+
+    if not path.is_file():
+        msg = (
+            f"no {path}: write it from its example in deckz's guide (Setting up, "
+            "Your own files)"
+        )
+        raise InvalidConfigurationError(msg)
+    try:
+        return model.model_validate(load_yaml(path) or {})
+    except ValidationError as e:
+        raise InvalidConfigurationError(invalid_file_message(path, model, e)) from e
+
+
+def invalid_file_message(
+    path: Path, model: "type[BaseModel]", error: "ValidationError"
+) -> str:
+    """Say what is wrong with a file `model` failed to validate, one line per error.
+
+    An unknown key is named with the keys expected where it is, and the \
+    closest of them when one is close: `unknown key project_number: did you \
+    mean project?`.
+
+    Returns:
+        The message.
+    """
+    from difflib import get_close_matches
+
+    lines = [f"{path} is invalid:"]
+    for item in error.errors(include_url=False):
+        where = ".".join(map(str, item["loc"]))
+        if item["type"] != "extra_forbidden":
+            lines.append(f"- {where}: {item['msg']}" if where else f"- {item['msg']}")
+            continue
+        *parents, key = map(str, item["loc"])
+        expected = _model_keys(model, parents)
+        line = f"- unknown key {where}"
+        if close := get_close_matches(key, expected, n=1):
+            line += f": did you mean {'.'.join([*parents, close[0]])}?"
+        if expected:
+            line += f" (expected: {', '.join(expected)})"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _model_keys(model: "type[BaseModel]", parents: Iterable[str]) -> list[str]:
+    # The keys of the model nested at `parents`, none past what isn't a model
+    # (a mapping's keys, a list's items).
+    from pydantic import BaseModel
+
+    current: Any = model
+    for parent in parents:
+        field = current.model_fields.get(parent)
+        current = None if field is None else field.annotation
+        if not (isinstance(current, type) and issubclass(current, BaseModel)):
+            return []
+    return list(current.model_fields)
 
 
 def deck_name_from_dir(current_dir: Path) -> str:

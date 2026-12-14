@@ -3,20 +3,32 @@ from pathlib import Path
 from typing import Any, Self
 
 from niquests import post
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
-from ..utils import load_yaml
+from ..utils import load_user_file
 
 
 class IssuesConfig(BaseModel):
+    """The user's `github-issues.yml`, which `deckz issue` reads."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
     api_key: str
+    """A GitHub token allowed to create issues in the repository."""
     repo: str
+    """The repository's name."""
     owner: str
+    """The user or organization owning it."""
     project: int | None = None
+    """The number of a project of `owner` to add each issue to."""
 
     @classmethod
     def from_yaml(cls, path: Path) -> Self:
-        return cls.model_validate(load_yaml(path))
+        """Read the file.
+
+        Returns:
+            Its content.
+        """
+        return load_user_file(cls, path)
 
 
 class GitHubAPI:

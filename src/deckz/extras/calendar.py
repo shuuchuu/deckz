@@ -17,6 +17,7 @@ from schedz.settings import CalendarSettings
 from yaml import YAMLError, safe_load
 
 from ..exceptions import CalendarError, CalendarUnavailableError
+from ..utils import invalid_file_message
 
 INSTALL_HINT = 'pip install "deckz[calendar]"'
 SETTINGS_FILENAME = "calendar.yml"
@@ -101,7 +102,10 @@ def load_settings(user_config_dir: Path) -> UserCalendarSettings:
         return UserCalendarSettings.model_validate(
             safe_load(path.read_text(encoding="utf8")) or {}
         )
-    except (ValidationError, YAMLError) as e:
+    except ValidationError as e:
+        msg = invalid_file_message(path, UserCalendarSettings, e)
+        raise CalendarError(msg) from e
+    except YAMLError as e:
         msg = f"{path} is invalid:\n{e}"
         raise CalendarError(msg) from e
 
